@@ -56,7 +56,8 @@ export const api = {
   chapters: () => request('/chapters').then((b) => b.chapters),
   verses: (surah, from, to) => request(`/chapters/${surah}/verses?from=${from}&to=${to}`),
   audio: (surah, reciterId) => request(`/chapters/${surah}/audio?reciter=${reciterId}`).then((b) => b.audio),
-  reciters: () => request('/reciters').then((b) => b.reciters),
+  // The list stays a plain array; `featured` (the Mu'allim recording and whether it is really available) rides along on it.
+  reciters: () => request('/reciters').then((b) => Object.assign(b.reciters, { featured: b.featured || [] })),
   juzs: () => request('/juzs').then((b) => b.juzs),
   assessmentQuestions: () => request('/assessment/questions').then((b) => b.questions),
 

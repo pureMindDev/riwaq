@@ -97,3 +97,16 @@ Things to know about the free plans:
 - Vercel's free (Hobby) plan is meant for personal, non-commercial projects. Riwaq is free to learners; if you ever charge or take donations through it, check Vercel's terms or use Cloudflare Pages instead.
 - The AI engine cannot run on Render's free plan or Vercel (too little memory). Use a VPS (section 5), or a paid Render instance with at least 4 GB.
 - After each `git push`, Render and Vercel redeploy by themselves. Environment variable changes on Render redeploy the backend; a change to `VITE_API_BASE_URL` on Vercel needs a new deploy of the frontend (Deployments > Redeploy).
+
+
+## Free AI engine: Hugging Face Space (try this first if you cannot pay)
+The folder `engine-space/` is a ready-to-upload Space. UNTESTED on Hugging Face: I could not run it there.
+Hugging Face's docs say free Spaces have 2 vCPU and 16 GB RAM, **sleep when unused**, and have a **non-persistent disk** (the model is downloaded again after each wake-up, so the first check after a sleep is very slow).
+Docker Spaces are paid, which is why this uses the Gradio SDK with `app.py` starting the engine itself.
+1. huggingface.co > New Space. Name `riwaq-engine`, SDK **Gradio**, hardware **CPU basic (free)**. Visibility public is simplest; the engine refuses requests without the secret key.
+2. Upload the files inside `engine-space/` (app.py, server.py, recite.py, letters.py, requirements.txt, packages.txt, README.md) to the Space's Files tab.
+3. Space Settings > Variables and secrets > New secret: `ENGINE_API_KEY` = a long random value (the same one you will use as `LETTER_ENGINE_KEY` on Render).
+4. Wait for the build and for the log to show "Application startup complete".
+5. Your engine address is `https://YOUR-USER-riwaq-engine.hf.space`. Open `/health` on it: `{"ok":true,...}`.
+6. On Render (riwaq-api > Environment) set `LETTER_ENGINE_URL` to that address and `LETTER_ENGINE_KEY` to the same secret.
+Limits to expect: it sleeps (a learner may wait minutes after a quiet period), and Hugging Face may change its free tier. If it does not work, the other free route is Oracle Cloud's Always Free ARM server.

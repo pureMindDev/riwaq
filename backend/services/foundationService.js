@@ -164,8 +164,9 @@ function content(lesson) {
 }
 
 export function createFoundationService({ config, planItems, letterEngine }) {
-  // Spoken quiz questions exist only while the AI letter checker is configured; without it the quiz is as before.
-  const voice = () => Boolean(letterEngine?.available)
+  // Spoken quiz questions exist only while the AI letter checker is configured AND answering. If it is configured but down
+  // (or still loading), asking spoken questions would make a lesson impossible to pass, so the quiz is ear and eye questions only.
+  const voice = async () => Boolean(letterEngine?.available && (await letterEngine.healthy?.()))
   const completed = async (userId) => (await Student.findOne({ user: userId }).lean())?.foundation?.completedLessons || []
 
   async function nextLesson(userId) {
@@ -214,14 +215,14 @@ export function createFoundationService({ config, planItems, letterEngine }) {
         readalongPassed: lesson.type === 'readalong' ? Boolean(student?.foundation.readalongPassed) : undefined,
         // Additive: a saved passing quiz result survives a reload, so "Complete lesson" stays available.
         quizPassed: lesson.quiz ? Boolean(student?.foundation.quizResults?.some((r) => r.lessonId === lesson.id && r.passed)) : undefined,
-        content: content(lesson), quiz: lesson.quiz ? { passRatio: QUIZ_PASS_RATIO, questions: buildQuiz(lesson.id, voice()) } : null,
+        content: content(lesson), quiz: lesson.quiz ? { passRatio: QUIZ_PASS_RATIO, questions: buildQuiz(lesson.id, await voice()) } : null,
       }
     },
 
     async submitQuiz(userId, lessonId, answers) {
       const { lesson } = await assertAccess(userId, lessonId)
       if (!lesson.quiz) throw new AppError('NO_QUIZ', 'This lesson has no quiz.', 400)
-      const result = gradeQuiz(lessonId, answers, { voice: voice(), userId: String(userId), secret: config?.letterEngine?.proofSecret })
+      const result = gradeQuiz(lessonId, answers, { voice: await voice(), userId: String(userId), secret: config?.letterEngine?.proofSecret })
       await Student.updateOne({ user: userId }, { $push: { 'foundation.quizResults': { lessonId, score: result.score, total: result.total, passed: result.passed } } })
       return result
     },

@@ -1,5 +1,6 @@
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { intParam } from '../utils/validate.js'
+import { describeReciters } from '../utils/reciters.js'
 
 export const quranController = ({ quran }) => ({
   chapters: asyncHandler(async (_req, res) => res.json({ chapters: await quran.listChapters() })),
@@ -15,6 +16,6 @@ export const quranController = ({ quran }) => ({
     const reciter = intParam(req.query.reciter, 'reciter', { max: 1000000 })
     res.json({ reciterId: reciter, audio: await quran.getChapterAudio(id, reciter) })
   }),
-  reciters: asyncHandler(async (_req, res) => res.json({ reciters: await quran.listReciters() })),
+  reciters: asyncHandler(async (_req, res) => res.json(describeReciters(await quran.listReciters()))),
   juzs: asyncHandler(async (_req, res) => res.json({ juzs: await quran.listJuzs() })),
 })

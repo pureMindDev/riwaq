@@ -114,3 +114,11 @@ The Quran Foundation `prelive` account serves only Surahs 1 and 2 (the site itse
 **Not verified:** the AlQuran.cloud API could not be reached from where this was built; the code follows its published OpenAPI spec and is tested only against a fake of it. Run `node --env-file=.env scripts/check-quran-coverage.js <reciterId> --audio` on your machine to see which Surahs and audio actually arrive. Nobody has listened to those recitations or compared that text with a printed mushaf. Have a teacher spot-check some Surahs.
 
 `node --env-file=.env scripts/check-quran-coverage.js [reciterId] [--audio]` lists, for all 114 Surahs, whether text and audio arrive (run with `--audio` and no id to list reciter ids).
+
+
+## Reciter: Al-Minshawi, Mu'allim (teacher and student repetition)
+The recording where the Sheikh recites an ayah and a young student repeats it straight after.
+- **Not bundled and not linked from archive.org.** Copies exist there (for example "Full Qur'an - Minshawi - Child Repeat", 114 files, uploaded by third parties) but the pages carry **no licence or permission statement**, so they are not used.
+- **Where it comes from:** only the Quran Foundation catalogue, the same licensed source as every other reciter. The Quran Foundation lists a recitation style `muallim`, and Quran.com is reported to list "Mohamed Siddiq al-Minshawi (Kids repeat)". I could not query the live catalogue from the build environment, so **it is not verified that your account serves it**.
+- **What the site does:** `/api/reciters` also returns `featured`: whether a Minshawi recitation in the muallim/kids-repeat style exists in the catalogue. If it does, it appears in the reciter list with its description; if not, the Reciter menu shows "... not yet available" (disabled) and a one-line explanation. No placeholder or substitute audio is ever played. Matching is in `backend/utils/reciters.js` (tested).
+- **To check your account:** `node --env-file=.env scripts/check-quran-coverage.js --reciters` lists the reciters and says whether the Mu'allim recording is served; then `... check-quran-coverage.js <id> --audio` checks its audio for all 114 Surahs. If it is missing on `production` too, ask the Quran Foundation.

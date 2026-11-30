@@ -267,6 +267,11 @@ function Quiz({ lesson, onPassed, onSubmitted }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const qs = lesson.quiz.questions
+  const pick = (id, value) => setAnswers((a) => ({ ...a, [id]: value })) // always build on the latest answers, never on a stale copy
+  // Every written and listening question must be answered before checking. Spoken questions cannot be required (they depend on
+  // the microphone and the AI checker), so they are not blocking, but each one still counts toward the score.
+  const unanswered = qs.map((q, i) => ({ q, n: i + 1 })).filter(({ q }) => q.kind !== 'say' && !answers[q.id])
+  const blocked = busy || unanswered.length > 0
 
   async function submit(e) {
     e.preventDefault()
@@ -282,18 +287,18 @@ function Quiz({ lesson, onPassed, onSubmitted }) {
     <form className="stack" onSubmit={submit} aria-labelledby="quiz-h">
       <h2 id="quiz-h">Quiz</h2>
       <p className="muted">Answer at least {Math.round(lesson.quiz.passRatio * 100)}% correctly to complete this lesson. You can retry as often as you like.{qs.some((q) => q.kind === 'say') && ' Some questions ask you to listen, and some ask you to say a letter aloud to the AI checker; each counts toward your score.'}</p>
-      {qs.map((q) => (
-        <fieldset key={q.id} className={`card field ${result?.wrong.includes(q.id) ? 'q-wrong' : ''}`}>
-          <legend>{q.prompt}</legend>
+      {qs.map((q, i) => (
+        <fieldset key={q.id} className={`card field ${result?.wrong.includes(q.id) ? 'q-wrong' : ''}`} data-answered={q.kind === 'say' ? undefined : Boolean(answers[q.id])}>
+          <legend><span className="q-num">{i + 1}.</span> {q.prompt}</legend>
           {q.display && <Ar big>{q.display}</Ar>}
           {q.kind === 'listen' ? (
-            <ListenQuestion q={q} value={answers[q.id]} onChange={(c) => setAnswers({ ...answers, [q.id]: c })} />
+            <ListenQuestion q={q} value={answers[q.id]} onChange={(c) => pick(q.id, c)} />
           ) : q.kind === 'say' ? (
-            <SayQuestion q={q} proof={answers[q.id]} onProof={(p) => setAnswers((a) => ({ ...a, [q.id]: p }))} />
+            <SayQuestion q={q} proof={answers[q.id]} onProof={(p) => pick(q.id, p)} />
           ) : (
             <div className="choices">
               {q.choices.map((c) => (
-                <label key={c} className="radio"><input type="radio" name={q.id} checked={answers[q.id] === c} onChange={() => setAnswers({ ...answers, [q.id]: c })} /> {c}</label>
+                <label key={c} className="radio"><input type="radio" name={q.id} checked={answers[q.id] === c} onChange={() => pick(q.id, c)} /> {c}</label>
               ))}
             </div>
           )}
@@ -302,7 +307,14 @@ function Quiz({ lesson, onPassed, onSubmitted }) {
       ))}
       <p className="form-error" role="alert">{error}</p>
       {result && <p className={result.passed ? 'form-ok' : 'form-error'} role="status">{result.passed ? `Well done: ${result.score} of ${result.total} correct.` : `${result.score} of ${result.total} correct. Review the lesson and try again.`}</p>}
-      <div><button type="submit" className="btn btn-primary" disabled={busy || qs.some((q) => q.kind !== 'say' && !answers[q.id])}>Check my answers</button></div>
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={blocked} aria-describedby="quiz-progress">Check my answers</button>
+        <p id="quiz-progress" className="muted" role="status" data-testid="quiz-progress">
+          {unanswered.length > 0
+            ? `${unanswered.length} ${unanswered.length === 1 ? 'question is' : 'questions are'} still unanswered (question ${unanswered.map((u) => u.n).join(', ')}). Answer ${unanswered.length === 1 ? 'it' : 'them'} to check your answers.`
+            : 'All questions answered. You can check your answers.'}
+        </p>
+      </div>
     </form>
   )
 }

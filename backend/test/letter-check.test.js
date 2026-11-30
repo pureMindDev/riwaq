@@ -25,7 +25,7 @@ before(async () => {
     })
   })
   await new Promise((r) => engine.listen(0, r))
-  if (!dbSkip) s = await startStack({ env: { LETTER_ENGINE_URL: `http://localhost:${engine.address().port}/`, LETTER_ENGINE_KEY: 'k-123' } })
+  if (!dbSkip) s = await startStack({ env: { LETTER_ENGINE_URL: `http://localhost:${engine.address().port}/`, LETTER_ENGINE_KEY: 'k-123', LETTER_ENGINE_HEALTH_TTL_MS: '0' } })
 })
 after(async () => { if (s) await s.close(); engine.closeAllConnections(); await new Promise((r) => engine.close(r)) })
 
@@ -80,6 +80,24 @@ test('not configured: 501 and status says unavailable', { skip: dbSkip }, async 
     const r = await t.call('POST', '/api/letters/check?letter=ba', { token, raw: Buffer.from('a'), headers: { 'Content-Type': 'audio/webm' } })
     assert.deepEqual([r.status, r.body.error.code], [501, 'LETTER_ENGINE_NOT_CONFIGURED'])
   } finally { await t.close() }
+})
+
+test('a configured but unreachable or unready engine must not make a lesson impossible to pass', { skip: dbSkip }, async () => {
+  const u = await s.register()
+  const get = async () => (await s.call('GET', '/api/foundation/lessons/letters-1', { token: u.token })).body.lesson.quiz.questions
+  const submit = (answers) => s.call('POST', '/api/foundation/lessons/letters-1/quiz', { token: u.token, body: { answers } }).then((r) => r.body)
+  const all = Object.fromEntries(quizDefinition('letters-1').map((q) => [q.id, q.answer]))
+  mode = 'down'
+  let qs = await get()
+  assert.equal(qs.length, 14); assert.ok(qs.every((q) => q.kind !== 'say'))
+  let r = await submit(all)
+  assert.deepEqual([r.score, r.total, r.passed], [14, 14, true])
+  mode = '500'
+  assert.equal((await get()).length, 14)
+  mode = 'match'
+  qs = await get()
+  assert.equal(qs.length, 18) // answering again: spoken questions are back, 14 of 18 is not a pass
+  assert.equal((await submit(all)).passed, false)
 })
 
 test('quiz: listening and spoken questions are served without answers; a spoken one is right only with the checker\'s receipt for this learner', { skip: dbSkip }, async () => {

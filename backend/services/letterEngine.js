@@ -13,9 +13,26 @@ const charById = new Map(LETTERS.map((l) => [l.id, l.char]))
 const STATUSES = new Set(['ok', 'wrong', 'omitted', 'not_reached'])
 
 export function createLetterEngine({ config, fetchImpl = fetch }) {
-  const { url, key, timeoutMs } = config.letterEngine
+  const { url, key, timeoutMs, healthTtlMs = 30000 } = config.letterEngine
+  // Is the engine actually answering right now? Cached briefly. `available` only says an address is configured.
+  let health = { at: 0, ok: false }
+  async function healthy() {
+    if (!url) return false
+    if (Date.now() - health.at < healthTtlMs) return health.ok
+    let ok = false
+    try {
+      const res = await fetchImpl(`${url}/health`, { signal: AbortSignal.timeout(2500) })
+      if (res.ok) {
+        const json = await res.json().catch(() => null)
+        ok = !(json && json.ok === false) // the real engine reports {"ok": false} while its model is still loading
+      }
+    } catch { ok = false }
+    health = { at: Date.now(), ok }
+    return ok
+  }
   return {
     available: Boolean(url),
+    healthy,
     // A whole passage (verses from..to of a surah): one record per word, from the engine's own bundled text.
     async checkPassage(surah, from, to, audio, contentType) {
       if (!url) throw new AppError('LETTER_ENGINE_NOT_CONFIGURED', 'The AI checker is not available yet.', 501)

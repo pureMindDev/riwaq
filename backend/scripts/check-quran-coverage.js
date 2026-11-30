@@ -1,6 +1,7 @@
 // Which Surahs and verse audio does YOUR Quran Foundation account actually serve?
 //
 //   node --env-file=.env scripts/check-quran-coverage.js [reciterId] [--audio]
+//   node --env-file=.env scripts/check-quran-coverage.js --reciters     (lists reciters; says whether Al-Minshawi Mu'allim is served)
 //
 // For all 114 Surahs it asks the provider for the verse text and (with --audio, needs a reciterId) the verse audio,
 // and prints a table of what is missing. Run it with QF_ENV=prelive and again with QF_ENV=production to see the difference.
@@ -9,6 +10,7 @@
 import { pathToFileURL } from 'node:url'
 import { loadConfig } from '../config/index.js'
 import { createQuranService } from '../services/quranFoundation.js'
+import { minshawiMuallimFrom } from '../utils/reciters.js'
 
 export async function runCoverage({ quran, reciterId = null, log = console.log, concurrency = 4 }) {
   const chapters = await quran.listChapters()
@@ -50,6 +52,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const config = loadConfig()
   const quran = createQuranService({ config })
   if (!quran.configured) { console.error('Set QF_CLIENT_ID and QF_CLIENT_SECRET in .env first.'); process.exit(2) }
+  if (args.includes('--reciters')) {
+    const list = await quran.listReciters()
+    for (const r of list) console.log(`  ${String(r.id).padStart(4)}  ${r.name}${r.style ? ` (${r.style})` : ''}`)
+    const m = minshawiMuallimFrom(list)
+    console.log(m.available
+      ? `\nAl-Minshawi Mu'allim (teacher and student repetition): AVAILABLE, recitation id ${m.recitations.join(', ')}. Check its audio with: ... check-quran-coverage.js ${m.recitations[0]} --audio`
+      : "\nAl-Minshawi Mu'allim (teacher and student repetition): NOT served by this account/environment. Riwaq shows it as 'not yet available'. Try QF_ENV=production, and ask the Quran Foundation if it is missing there too.")
+    process.exit(0)
+  }
   if (args.includes('--audio') && !reciterId) {
     const list = await quran.listReciters()
     console.log('Pass one of these reciter ids, e.g. `... check-quran-coverage.js 7 --audio`:')

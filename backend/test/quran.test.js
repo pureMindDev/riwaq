@@ -35,7 +35,9 @@ test('a Surah the provider does not have returns 404, never substitute data', as
 })
 
 test('reciters, audio URLs and juz mapping come from the provider', async () => {
-  assert.equal((await get('/api/reciters')).body.reciters[0].id, 901)
+  const rc = (await get('/api/reciters')).body
+  assert.equal(rc.reciters[0].id, 901)
+  assert.deepEqual([rc.featured[0].key, rc.featured[0].available], ['minshawi-muallim', false]) // the mock provider has no such recording: said honestly
   const a = await get('/api/chapters/1/audio?reciter=901')
   assert.equal(a.body.audio.length, 3)
   assert.equal((await fetch(a.body.audio[0].url)).status, 200)

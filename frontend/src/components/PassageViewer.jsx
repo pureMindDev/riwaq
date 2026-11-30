@@ -42,6 +42,8 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
   const reciter = (switched && otherSource) || saved || reciterList?.[0]
   const usingFallback = Boolean(reciterList && settings.reciterId && !saved && reciter && !switched)
 
+  const muallimGone = reciterList?.featured?.find((f) => f.key === 'minshawi-muallim' && !f.available)
+
   const audio = useAsync(() => api.audio(surah, reciter.id), [surah, reciter?.id], { enabled: Boolean(reciter) })
   useEffect(() => { if (audio.status === 'error' && reciter && reciter.id < 100001 && otherSource) setSwitched(true) }, [audio.status, reciter, otherSource])
   const urlByKey = useMemo(() => new Map((audio.data || []).map((a) => [a.verseKey, a.url])), [audio.data])
@@ -75,7 +77,10 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
             <label htmlFor="viewer-reciter">Reciter</label>
             <select id="viewer-reciter" value={reciter?.id ?? ''} onChange={(e) => { setSwitched(false); prefs.set({ reciterId: Number(e.target.value) }) }}>
               {reciterList.map((r) => <option key={r.id} value={r.id}>{r.name}{r.style ? ` (${r.style})` : ''}</option>)}
+              {muallimGone && <option value="" disabled>{muallimGone.name}: not yet available</option>}
             </select>
+            {reciter?.kind === 'muallim' && <p className="muted small-print" data-testid="reciter-description">{reciter.description}</p>}
+            {muallimGone && <p className="muted small-print" data-testid="muallim-unavailable">{muallimGone.name} is not available yet: the audio service this site uses does not provide this recording for us at the moment. It will appear here automatically when it does.</p>}
           </div>
         )}
         <div className="actions">
