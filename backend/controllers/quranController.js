@@ -17,5 +17,6 @@ export const quranController = ({ quran }) => ({
     res.json({ reciterId: reciter, audio: await quran.getChapterAudio(id, reciter) })
   }),
   reciters: asyncHandler(async (_req, res) => res.json(describeReciters(await quran.listReciters()))),
+  page: asyncHandler(async (req, res) => res.json(await quran.getPage(intParam(req.params.n, 'Page', { max: 604 })))),
   juzs: asyncHandler(async (_req, res) => res.json({ juzs: await quran.listJuzs() })),
 })

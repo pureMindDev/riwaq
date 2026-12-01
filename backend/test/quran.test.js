@@ -45,6 +45,14 @@ test('reciters, audio URLs and juz mapping come from the provider', async () => 
   assert.deepEqual(j.body.juzs[0].ranges, [{ surah: 1, from: 1, to: 3 }, { surah: 2, from: 1, to: 10 }])
 })
 
+test('page lookup returns the verse ranges of a page, 404 for a page with none, 400 for a bad page', async () => {
+  const p = await get('/api/pages/1')
+  assert.equal(p.status, 200)
+  assert.deepEqual(p.body, { page: 1, ranges: [{ surah: 1, from: 1, to: 3 }, { surah: 2, from: 1, to: 2 }] })
+  assert.equal((await get('/api/pages/2')).status, 404)
+  for (const bad of ['/api/pages/0', '/api/pages/605', '/api/pages/abc']) assert.equal((await get(bad)).status, 400, bad)
+})
+
 test('bad credentials surface as 502 without leaking the secret; no credentials gives 503', async () => {
   const bad = await startStack({ db: false, env: { QF_CLIENT_SECRET: 'wrong-secret' } })
   const r = await bad.call('GET', '/api/chapters')

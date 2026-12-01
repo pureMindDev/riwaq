@@ -27,9 +27,29 @@ function fake(calls = []) {
     if (m) return ok({ ayahs: [1, 2, 3, 4, 5].map((k) => ({ number: Number(m[1]) * 10 + k, numberInSurah: k, audio: `https://cdn.example/${m[2]}/${Number(m[1]) * 10 + k}.mp3` })) })
     m = /^\/juz\/(\d+)\/quran-uthmani$/.exec(p)
     if (m) return ok({ ayahs: [{ numberInSurah: 3, surah: { number: Number(m[1]) } }, { numberInSurah: 5, surah: { number: Number(m[1]) } }, { numberInSurah: 1, surah: { number: Number(m[1]) + 1 } }] })
+    m = /^\/page\/(\d+)\/quran-uthmani$/.exec(p)
+    if (m) {
+      const n = Number(m[1])
+      if (n > 604) return new Response('{}', { status: 404 })
+      return ok({ ayahs: [{ numberInSurah: 6, surah: { number: 2 } }, { numberInSurah: 7, surah: { number: 2 } }, { numberInSurah: 1, surah: { number: 3 } }] })
+    }
     return new Response('{}', { status: 404 })
   }
 }
+
+test('page lookup groups the verses of a Mushaf page by Surah, and a missing page is a 404', async () => {
+  const q = createAlquranCloud({ fetchImpl: fake() })
+  assert.deepEqual(await q.getPage(50), { page: 50, ranges: [{ surah: 2, from: 6, to: 7 }, { surah: 3, from: 1, to: 1 }] })
+  await assert.rejects(q.getPage(700), (e) => e.status === 404)
+})
+
+test('combined page lookup: the Quran Foundation first, the second source when it fails', async () => {
+  const fb = createAlquranCloud({ fetchImpl: fake() })
+  const good = { configured: true, environment: 'x', getPage: async (p) => ({ page: p, ranges: [{ surah: 1, from: 1, to: 7 }] }) }
+  assert.equal((await createCombinedQuran({ primary: good, fallback: fb }).getPage(1)).ranges[0].surah, 1)
+  const bad = { configured: true, environment: 'x', getPage: async () => { throw new AppError('PROVIDER_ERROR', 'down', 502) } }
+  assert.equal((await createCombinedQuran({ primary: bad, fallback: fb }).getPage(50)).ranges[0].surah, 2)
+})
 
 test('basmala is removed from verse 1 only where it is not part of the verse', () => {
   assert.equal(stripBasmala(3, 1, `${BASMALA} كلمة أولى`), 'كلمة أولى')

@@ -16,3 +16,11 @@ test('coverage script reports what the provider serves and what it does not, wit
   const none = await runCoverage({ quran: s.services.quran, log: () => {} })
   assert.ok(none.rows.every((r) => r.audio === 'skipped'))
 })
+
+test('the whole-surah reciter catalogue is read in a clean shape and never matches Al-Minshawi Mu\'allim by accident', async () => {
+  const { minshawiMuallimFrom } = await import('../utils/reciters.js')
+  const list = await s.services.quran.listChapterReciters()
+  assert.deepEqual(list[1], { id: 12, name: 'Mock Al-Minshawi', style: 'Murattal', personId: 6 })
+  assert.equal(minshawiMuallimFrom(list).available, false) // Murattal is not the teacher-and-student recording
+  assert.equal(minshawiMuallimFrom([{ id: 1, name: 'Mohamed Siddiq al-Minshawi', style: 'Kids repeat' }]).available, true)
+})

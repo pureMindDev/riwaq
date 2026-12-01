@@ -60,6 +60,17 @@ export function createMockProvider() {
       const all = Array.from({ length: c.verses_count }, (_, i) => ({ verse_number: i + 1, verse_key: `${c.id}:${i + 1}`, text_uthmani: verseText(i + 1) }))
       return json(200, paginate(all, 'verses'))
     }
+    if (p === '/resources/chapter_reciters') return json(200, { reciters: [
+      { id: 11, reciter_id: 5, name: 'Mock Reciter', style: { name: 'Murattal', language_name: 'english' } },
+      { id: 12, reciter_id: 6, name: 'Mock Al-Minshawi', style: { name: 'Murattal', language_name: 'english' } },
+    ] })
+    if ((m = p.match(/^\/chapter_recitations\/(\d+)\/(\d+)$/))) return json(200, { audio_file: { chapter_id: Number(m[2]), audio_url: `mock/${m[1]}/${m[2]}.mp3` } })
+    // MOCK page (not the real Mushaf layout): page 1 is surah 1 verses 1-3 and surah 2 verses 1-2.
+    if ((m = p.match(/^\/verses\/by_page\/(\d+)$/))) {
+      if (Number(m[1]) !== 1) return json(200, { verses: [], pagination: { next_page: null } })
+      const all = ['1:1', '1:2', '1:3', '2:1', '2:2'].map((k) => ({ verse_key: k }))
+      return json(200, paginate(all, 'verses'))
+    }
     // MOCK Juz mapping (not the real one): two tiny "Ajza'" so milestones can be tested.
     if (p === '/juzs') return json(200, { juzs: [
       { id: 1, juz_number: 1, verse_mapping: { 1: '1-3', 2: '1-10' } },

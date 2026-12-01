@@ -59,6 +59,7 @@ export const api = {
   // The list stays a plain array; `featured` (the Mu'allim recording and whether it is really available) rides along on it.
   reciters: () => request('/reciters').then((b) => Object.assign(b.reciters, { featured: b.featured || [] })),
   juzs: () => request('/juzs').then((b) => b.juzs),
+  page: (n) => request(`/pages/${n}`),
   assessmentQuestions: () => request('/assessment/questions').then((b) => b.questions),
 
   // account

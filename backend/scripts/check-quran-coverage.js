@@ -3,6 +3,8 @@
 //   node --env-file=.env scripts/check-quran-coverage.js [reciterId] [--audio]
 //   node --env-file=.env scripts/check-quran-coverage.js --reciters     (lists reciters; says whether Al-Minshawi Mu'allim is served)
 //
+//   node --env-file=.env scripts/check-quran-coverage.js --chapter-reciters [probe=ID]   (the separate whole-surah catalogue)
+//
 // For all 114 Surahs it asks the provider for the verse text and (with --audio, needs a reciterId) the verse audio,
 // and prints a table of what is missing. Run it with QF_ENV=prelive and again with QF_ENV=production to see the difference.
 // Nothing is stored. The site itself never limits Surahs: it shows whatever the provider returns, and says so when a
@@ -52,6 +54,30 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const config = loadConfig()
   const quran = createQuranService({ config })
   if (!quran.configured) { console.error('Set QF_CLIENT_ID and QF_CLIENT_SECRET in .env first.'); process.exit(2) }
+  if (args.includes('--chapter-reciters')) {
+    // The WHOLE-SURAH catalogue (separate ids). Prints every entry that looks like Al-Minshawi, and the raw answer for one
+    // chapter so the real response shape can be checked before any code relies on it.
+    let list
+    try { list = await quran.listChapterReciters() } catch (e) { console.log(`Could not list chapter reciters: ${e.code || ''} ${e.message}`); process.exit(1) }
+    console.log(`${list.length} whole-surah reciters. Entries that look like Al-Minshawi:`)
+    const mins = list.filter((r) => /min?sha?w[iy]/i.test(r.name))
+    for (const r of mins) console.log(`  id ${r.id}  ${r.name}  style: ${r.style ?? '(none)'}`)
+    if (!mins.length) console.log('  (none)')
+    const m = minshawiMuallimFrom(list)
+    console.log(m.available
+      ? `\nA teacher-and-student entry IS listed: id ${m.recitations.join(', ')}.`
+      : "\nNo entry is clearly the Mu'allim (teacher and student) recording. Do not assume one of the entries above is it: listen first and check its description with the Quran Foundation.")
+    const probeId = Number(args.find((a) => /^probe=\d+$/.test(a))?.slice(6)) || m.recitations[0]
+    if (probeId) {
+      try {
+        const raw = await quran.probe(`/chapter_recitations/${probeId}/1`)
+        console.log(`\nRaw answer for /chapter_recitations/${probeId}/1:\n${JSON.stringify(raw, null, 2).slice(0, 1500)}`)
+      } catch (e) { console.log(`\n/chapter_recitations/${probeId}/1 failed: ${e.code || ''} ${e.message}`) }
+    } else if (mins.length) {
+      console.log(`\nTo see the raw audio answer for an entry: ... check-quran-coverage.js --chapter-reciters probe=${mins[0].id}`)
+    }
+    process.exit(0)
+  }
   if (args.includes('--reciters')) {
     const list = await quran.listReciters()
     for (const r of list) console.log(`  ${String(r.id).padStart(4)}  ${r.name}${r.style ? ` (${r.style})` : ''}`)

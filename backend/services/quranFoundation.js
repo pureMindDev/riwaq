@@ -167,6 +167,25 @@ export function createQuranService({ config, fetchImpl = fetch, now = Date.now }
           .sort((a, b) => a.juz - b.juz)
       }),
 
+    // Which verses are on a page of the Madinah Mushaf (1 to 604): { page, ranges: [{ surah, from, to }] }
+    getPage: (page) =>
+      cached(`page:${page}`, async () => {
+        const raw = await getAllPages(`/verses/by_page/${page}`, {}, 'verses')
+        const by = new Map()
+        for (const v of raw) {
+          const m = /^(\d+):(\d+)$/.exec(String(v?.verse_key))
+          if (!m) throw bad()
+          const s = Number(m[1])
+          const n = Number(m[2])
+          const r = by.get(s) || { surah: s, from: n, to: n }
+          r.from = Math.min(r.from, n)
+          r.to = Math.max(r.to, n)
+          by.set(s, r)
+        }
+        if (by.size === 0) throw new AppError('NOT_FOUND', 'The provider has no data for this page.', 404)
+        return { page, ranges: [...by.values()].sort((a, b) => a.surah - b.surah) }
+      }),
+
     // Returns verses in [from, to]. Never substitutes or pads missing verses.
     async getVerses(chapterId, from, to) {
       const chapter = await service.getChapter(chapterId)
@@ -202,6 +221,20 @@ export function createQuranService({ config, fetchImpl = fetch, now = Date.now }
         return { id: r.id, name: r.reciter_name, style: r.style ?? null }
       })
     },
+
+    // WHOLE-SURAH reciters: a different catalogue from the verse-by-verse one above, with its own ids.
+    // Used only by the diagnostic script for now. Field names follow the published docs and are NOT verified against a live account.
+    async listChapterReciters() {
+      const json = await get('/resources/chapter_reciters')
+      if (!Array.isArray(json.reciters)) throw bad()
+      return json.reciters.map((r) => {
+        if (typeof r.id !== 'number' || !r.name) throw bad()
+        return { id: r.id, name: r.name, style: r.style?.name ?? null, personId: r.reciter_id ?? null }
+      })
+    },
+
+    // Raw JSON of one provider path, for diagnostics only (never used to build pages).
+    probe: (path, params) => get(path, params),
 
     async getChapterAudio(chapterId, recitationId) {
       const raw = await getAllPages(`/recitations/${recitationId}/by_chapter/${chapterId}`, {}, 'audio_files')

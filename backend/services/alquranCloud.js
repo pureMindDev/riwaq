@@ -121,6 +121,21 @@ export function createAlquranCloud({ apiUrl = 'https://api.alquran.cloud/v1', fe
       return out
     }),
 
+    // Which verses are on a page of the Madinah Mushaf (1 to 604): { page, ranges: [{ surah, from, to }] }
+    getPage: (page) => cached(`page:${page}`, async () => {
+      const data = await get(`/page/${page}/quran-uthmani`)
+      if (!data || !Array.isArray(data.ayahs) || data.ayahs.length === 0) throw new AppError('NOT_FOUND', 'The source has no data for this page.', 404)
+      const by = new Map()
+      for (const a of data.ayahs) {
+        const s = a.surah?.number
+        if (typeof s !== 'number' || typeof a.numberInSurah !== 'number') throw bad()
+        const r = by.get(s) || { surah: s, from: a.numberInSurah, to: a.numberInSurah }
+        r.from = Math.min(r.from, a.numberInSurah); r.to = Math.max(r.to, a.numberInSurah)
+        by.set(s, r)
+      }
+      return { page, ranges: [...by.values()].sort((a, b) => a.surah - b.surah) }
+    }),
+
     listReciters: async () => (await editions()).map(({ id, name, style }) => ({ id, name, style })),
 
     async getChapterAudio(chapterId, reciterId) {
@@ -177,6 +192,12 @@ export function createCombinedQuran({ primary, fallback }) {
     async listJuzs() {
       try { const j = await primary.listJuzs(); if (j.length === 30) return j } catch { /* fall back */ }
       return fallback.listJuzs()
+    },
+    async getPage(page) {
+      try { return await primary.getPage(page) } catch (e) {
+        if (!failover(e)) throw e
+        return fallback.getPage(page)
+      }
     },
     async listReciters() {
       let a = []
