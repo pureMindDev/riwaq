@@ -11,22 +11,33 @@ import { useAsync } from '../hooks/useAsync.js'
 import { LENGTHS, PLACES, SORTS, describeRanges, filterSurahs, parseBounded, passageLink } from '../lib/surahFilter.js'
 
 const MODES = [['surah', 'Surah'], ['juz', 'Juz'], ['page', 'Page']]
+const PLACE_WORD = { makkah: 'Makki', madinah: 'Madani' }
+const EMPTY = { q: '', place: 'all', length: 'all', sort: 'mushaf' }
+
+function Row({ to, num, title, meta, sub, arabic }) {
+  return (
+    <li>
+      <Link to={to} className="lx-row">
+        <span className="lx-num"><span>{num}</span></span>
+        <span className="lx-main">
+          <strong>{title}</strong>
+          <span className="lx-meta">{meta}</span>
+          {sub && <span className="lx-sub">{sub}</span>}
+        </span>
+        {arabic && <span lang="ar" dir="rtl" translate="no" className="lx-arabic">{arabic}</span>}
+      </Link>
+    </li>
+  )
+}
 
 function PassageRows({ ranges }) {
   const ch = useChapters()
   const rows = describeRanges(ranges, ch.byId)
   return (
-    <ul className="surah-list" data-testid="passage-rows">
+    <ul className="lx-list" data-testid="passage-rows">
       {rows.map((r) => (
-        <li key={`${r.surah}:${r.from}`}>
-          <Link to={passageLink(r)} className="surah-link">
-            <span className="surah-num">{r.surah}</span>
-            <span className="surah-names">
-              <strong>{r.name}</strong>
-              <span className="muted">{r.whole ? 'Whole Surah' : `Verses ${r.from} to ${r.to}`}</span>
-            </span>
-          </Link>
-        </li>
+        <Row key={`${r.surah}:${r.from}`} to={passageLink(r)} num={r.surah} title={r.name}
+          meta={r.whole ? 'Whole Surah' : `Verses ${r.from} to ${r.to}`} arabic={ch.byId(r.surah)?.nameArabic} />
       ))}
     </ul>
   )
@@ -38,12 +49,12 @@ function ByJuz() {
   const current = juzs.data?.find((j) => j.juz === juz)
   return (
     <>
-      <div className="field">
-        <label htmlFor="juz-select">Juz</label>
-        <select id="juz-select" value={juz} onChange={(e) => setJuz(Number(e.target.value))}>
-          {Array.from({ length: 30 }, (_, i) => <option key={i + 1} value={i + 1}>Juz {i + 1}</option>)}
-        </select>
+      <div className="lx-tiles" role="group" aria-label="Juz">
+        {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
+          <button key={n} type="button" className="lx-tile" aria-pressed={juz === n} aria-label={`Juz ${n}`} onClick={() => setJuz(n)}>{n}</button>
+        ))}
       </div>
+      <h2 className="lx-h">Juz {juz}</h2>
       <AsyncMessage status={juzs.status} error={juzs.error} onRetry={juzs.retry} loadingText="Loading Juz…" />
       {juzs.status === 'success' && !current && <p className="muted">This source has no details for Juz {juz}.</p>}
       {current && <PassageRows ranges={current.ranges} />}
@@ -58,13 +69,16 @@ function ByPage() {
   const go = (d) => setText(String(Math.min(604, Math.max(1, (n ?? 1) + d))))
   return (
     <>
-      <div className="field">
-        <label htmlFor="page-input">Page of the Madinah Mushaf (1 to 604)</label>
-        <input id="page-input" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={n === null} />
-      </div>
-      <div className="btn-row">
-        <button type="button" className="btn" onClick={() => go(-1)} disabled={n === null || n <= 1}>Previous page</button>
-        <button type="button" className="btn" onClick={() => go(1)} disabled={n === null || n >= 604}>Next page</button>
+      <div className="lx-pager">
+        <button type="button" className="lx-step" onClick={() => go(-1)} disabled={n === null || n <= 1} aria-label="Previous page">&lsaquo;</button>
+        <div className="lx-pageinput">
+          <label htmlFor="page-input">Page of the Madinah Mushaf</label>
+          <div>
+            <input id="page-input" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={n === null} />
+            <span>of 604</span>
+          </div>
+        </div>
+        <button type="button" className="lx-step" onClick={() => go(1)} disabled={n === null || n >= 604} aria-label="Next page">&rsaquo;</button>
       </div>
       {n === null && <p className="muted" role="alert">Enter a page number from 1 to 604.</p>}
       {n !== null && <AsyncMessage status={page.status} error={page.error} onRetry={page.retry} loadingText="Loading page…" />}
@@ -77,68 +91,73 @@ function SurahList() {
   const ch = useChapters()
   const { lastPosition } = usePrefs()
   const [mode, setMode] = useState('surah')
-  const [f, setF] = useState({ q: '', place: 'all', length: 'all', sort: 'mushaf' })
+  const [open, setOpen] = useState(false)
+  const [f, setF] = useState(EMPTY)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const shown = filterSurahs(ch.chapters, f)
-  const filtering = f.q.trim() || f.place !== 'all' || f.length !== 'all' || f.sort !== 'mushaf'
+  const active = ['place', 'length', 'sort'].filter((k) => f[k] !== EMPTY[k]).length
+  const filtering = active > 0 || f.q.trim() !== ''
 
   return (
     <>
       <PageHeader title="Listen & Practise" intro="Choose a Surah, Juz or page, follow the text, and listen to a reference recitation." />
       {lastPosition && (
-        <section className="card">
-          <h2>Continue where you left off</h2>
-          <p>{lastPosition.surahName || `Surah ${lastPosition.surah}`}, verse {lastPosition.verse}</p>
-          <Link className="btn btn-primary" to={`/listen/${lastPosition.surah}?v=${lastPosition.verse}`}>Continue</Link>
-        </section>
+        <Link className="lx-resume" to={`/listen/${lastPosition.surah}?v=${lastPosition.verse}`}>
+          <span>
+            <small>Continue where you left off</small>
+            <strong>{lastPosition.surahName || `Surah ${lastPosition.surah}`}, verse {lastPosition.verse}</strong>
+          </span>
+          <span className="lx-go" aria-hidden="true">&rarr;</span>
+        </Link>
       )}
       <AsyncMessage status={ch.status} error={ch.error} onRetry={ch.retry} loadingText="Loading Surahs…" />
       {ch.status === 'success' && (
         <>
-          <div className="mode-tabs" role="group" aria-label="Browse by">
+          <div className="lx-tabs" role="group" aria-label="Browse by">
             {MODES.map(([key, label]) => (
-              <button key={key} type="button" className="mode-tab" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
+              <button key={key} type="button" className="lx-tab" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
             ))}
           </div>
           {mode === 'juz' && <ByJuz />}
           {mode === 'page' && <ByPage />}
           {mode === 'surah' && (
             <>
-              <div className="field">
-                <label htmlFor="surah-search">Find a Surah</label>
-                <input id="surah-search" type="search" value={f.q} onChange={set('q')} placeholder="Name, meaning or number" />
+              <div className="lx-searchbar">
+                <div className="lx-search">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M16.5 16.5L21 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                  <label htmlFor="surah-search" className="lx-sr">Find a Surah</label>
+                  <input id="surah-search" type="search" value={f.q} onChange={set('q')} placeholder="Search Surah by name, meaning or number" />
+                </div>
+                <button type="button" className="lx-filterbtn" aria-expanded={open} aria-controls="lx-filters" onClick={() => setOpen((o) => !o)}>
+                  Filters{active > 0 && <span className="lx-badge">{active}</span>}
+                </button>
               </div>
-              <div className="filter-row">
-                <div className="field">
-                  <label htmlFor="f-place">Revealed in</label>
-                  <select id="f-place" value={f.place} onChange={set('place')}>{PLACES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              {open && (
+                <div className="lx-filters" id="lx-filters">
+                  <div className="field">
+                    <label htmlFor="f-place">Revealed in</label>
+                    <select id="f-place" value={f.place} onChange={set('place')}>{PLACES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="f-length">Length</label>
+                    <select id="f-length" value={f.length} onChange={set('length')}>{LENGTHS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="f-sort">Order</label>
+                    <select id="f-sort" value={f.sort} onChange={set('sort')}>{SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                  </div>
                 </div>
-                <div className="field">
-                  <label htmlFor="f-length">Length</label>
-                  <select id="f-length" value={f.length} onChange={set('length')}>{LENGTHS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-                </div>
-                <div className="field">
-                  <label htmlFor="f-sort">Order</label>
-                  <select id="f-sort" value={f.sort} onChange={set('sort')}>{SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-                </div>
-              </div>
-              <p className="muted" aria-live="polite" data-testid="surah-count">
-                {shown.length} of {ch.chapters.length} Surahs
-                {filtering && <> &middot; <button type="button" className="link-btn" onClick={() => setF({ q: '', place: 'all', length: 'all', sort: 'mushaf' })}>Clear filters</button></>}
+              )}
+              <p className="lx-count" aria-live="polite" data-testid="surah-count">
+                <span>{shown.length} of {ch.chapters.length} Surahs</span>
+                {filtering && <button type="button" className="link-btn" onClick={() => setF(EMPTY)}>Clear filters</button>}
               </p>
               {shown.length === 0 && <p className="muted">No Surah matches these filters.</p>}
-              <ul className="surah-list">
+              <ul className="lx-list">
                 {shown.map((c) => (
-                  <li key={c.id}>
-                    <Link to={`/listen/${c.id}`} className="surah-link">
-                      <span className="surah-num">{c.id}</span>
-                      <span className="surah-names">
-                        <strong>{c.nameSimple}</strong>
-                        <span className="muted">{c.versesCount} verses</span>
-                      </span>
-                      <span lang="ar" dir="rtl" translate="no" className="surah-arabic">{c.nameArabic}</span>
-                    </Link>
-                  </li>
+                  <Row key={c.id} to={`/listen/${c.id}`} num={c.id} title={c.nameSimple}
+                    meta={[PLACE_WORD[c.revelationPlace], `${c.versesCount} verses`].filter(Boolean).join(' · ')}
+                    sub={c.translatedName} arabic={c.nameArabic} />
                 ))}
               </ul>
             </>
