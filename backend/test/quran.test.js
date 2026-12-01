@@ -24,6 +24,12 @@ test('verse ranges are exact and ordered, and pagination is followed (60 verses 
   assert.deepEqual(range.body.verses.map((v) => v.verseNumber), [48, 49, 50, 51, 52])
 })
 
+test('verses carry page, juz, hizb, quarter and ruku from the provider, and leave them out when it gives none', async () => {
+  const v = (await get('/api/chapters/2/verses?from=9&to=11')).body.verses
+  assert.deepEqual(v.map((x) => [x.page, x.juz, x.hizb, x.rub, x.ruku]), [[2, 1, 1, 2, 1], [2, 1, 1, 2, 1], [2, 2, 2, 2, 1]])
+  assert.equal((await get('/api/chapters/1/verses')).body.verses[0].page, 2)
+})
+
 test('validation rejects bad input with 400', async () => {
   for (const p of ['/api/chapters/abc', '/api/chapters/0', '/api/chapters/115', '/api/chapters/1/verses?from=2&to=1', '/api/chapters/1/verses?to=99', '/api/chapters/1/verses?from=-1', '/api/chapters/1/audio']) {
     assert.equal((await get(p)).status, 400, p)

@@ -94,7 +94,11 @@ export function createAlquranCloud({ apiUrl = 'https://api.alquran.cloud/v1', fe
         if (!data || !Array.isArray(data.ayahs)) throw bad()
         return data.ayahs.map((a) => {
           if (typeof a.numberInSurah !== 'number' || typeof a.text !== 'string') throw bad()
-          return { verseKey: `${chapterId}:${a.numberInSurah}`, verseNumber: a.numberInSurah, textUthmani: stripBasmala(chapterId, a.numberInSurah, a.text) }
+          const n = (x) => (Number.isInteger(x) && x > 0 ? x : undefined)
+          return {
+            verseKey: `${chapterId}:${a.numberInSurah}`, verseNumber: a.numberInSurah, textUthmani: stripBasmala(chapterId, a.numberInSurah, a.text),
+            page: n(a.page), juz: n(a.juz), hizb: n(a.hizbQuarter) && Math.ceil(a.hizbQuarter / 4), rub: n(a.hizbQuarter), ruku: n(a.ruku),
+          }
         }).sort((a, b) => a.verseNumber - b.verseNumber)
       })
       const verses = all.filter((v) => v.verseNumber >= start && v.verseNumber <= end)

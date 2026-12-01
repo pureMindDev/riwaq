@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import AsyncMessage from '../components/AsyncMessage.jsx'
@@ -9,6 +9,7 @@ import { prefs } from '../lib/prefs.js'
 import { api } from '../services/api.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { LENGTHS, PLACES, SORTS, describeRanges, filterSurahs, parseBounded, passageLink } from '../lib/surahFilter.js'
+import { availableKinds, sectionFor, sectionsOf, verseRange } from '../lib/sections.js'
 
 const MODES = [['surah', 'Surah'], ['juz', 'Juz'], ['page', 'Page']]
 const PLACE_WORD = { makkah: 'Makki', madinah: 'Madani' }
@@ -171,20 +172,36 @@ function SurahList() {
 
 function SurahView({ id }) {
   const ch = useChapters()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const chapter = ch.byId(id)
   const max = chapter?.versesCount ?? 1
   const asVerse = (k) => parseBounded(params.get(k) ?? '', 1, max)
   const rangeFrom = asVerse('from')
   const rangeTo = asVerse('to')
   const ranged = rangeFrom !== null && rangeTo !== null && rangeFrom <= rangeTo && !(rangeFrom === 1 && rangeTo === max)
-  const first = ranged ? rangeFrom : 1
-  const last = ranged ? rangeTo : max
+
+  // The Surah's verses (with their page, juz, hizb ... numbers) decide which ways of reading are on offer.
+  const all = useAsync(() => api.verses(id), [id], { enabled: Boolean(chapter) })
+  const kinds = useMemo(() => (all.data ? availableKinds(all.data.verses) : []), [all.data])
+  const by = kinds.find((k) => k.key === params.get('by'))?.key || null
+  const sections = useMemo(() => (by && all.data ? sectionsOf(all.data.verses, by) : []), [by, all.data])
+  const current = useRef(Number(params.get('v')) || 1) // the verse being read, to keep the place when the way of reading changes
+  const wanted = Number(params.get('sec'))
+  const section = by ? sections.find((x) => x.id === wanted) || sectionFor(sections, current.current) : null
+
+  const first = section ? section.from : ranged ? rangeFrom : 1
+  const last = section ? section.to : ranged ? rangeTo : max
   const start = Math.min(Math.max(Number(params.get('v')) || first, first), last)
   const onVerse = useCallback(
-    (verse) => prefs.setLastPosition({ surah: id, surahName: chapter?.nameSimple, verse }),
+    (verse) => { current.current = verse; prefs.setLastPosition({ surah: id, surahName: chapter?.nameSimple, verse }) },
     [id, chapter?.nameSimple],
   )
+  const choose = (kind, sec) => {
+    const next = {}
+    if (kind) { next.by = kind; if (sec) next.sec = String(sec) }
+    setParams(next, { replace: true })
+  }
+  const at = section ? sections.indexOf(section) : -1
 
   if (ch.status !== 'success') {
     return <><PageHeader title="Listen & Practise" /><AsyncMessage status={ch.status} error={ch.error} onRetry={ch.retry} /></>
@@ -192,11 +209,35 @@ function SurahView({ id }) {
   if (!chapter) {
     return <><PageHeader title="Surah not found" /><p><Link to="/listen">Back to all Surahs</Link></p></>
   }
+  const reading = section
+    ? `${section.label}: ${verseRange(section)} of ${chapter.versesCount}.`
+    : ranged ? `Verses ${first} to ${last} of ${chapter.versesCount}.` : `${chapter.versesCount} verses.`
   return (
     <>
       <p><Link to="/listen">&larr; All Surahs</Link></p>
-      <PageHeader title={`${chapter.id}. ${chapter.nameSimple}`} intro={ranged ? `Verses ${first} to ${last} of ${chapter.versesCount}. Tap a verse to select it, then press Play.` : `${chapter.versesCount} verses. Tap a verse to select it, then press Play.`} />
-      {ranged && <p><Link to={`/listen/${id}`}>Show the whole Surah</Link></p>}
+      <PageHeader title={`${chapter.id}. ${chapter.nameSimple}`} intro={`${reading} Tap a verse to select it, then press Play.`} />
+      {kinds.length > 0 && (
+        <div className="lx-readby" data-testid="read-by">
+          <span className="lx-readby-label" id="readby-label">Read by</span>
+          <div className="lx-chips" role="group" aria-labelledby="readby-label">
+            <button type="button" className="lx-chip" aria-pressed={!by && !ranged} onClick={() => choose(null)}>Whole Surah</button>
+            {kinds.map((k) => (
+              <button key={k.key} type="button" className="lx-chip" aria-pressed={by === k.key}
+                onClick={() => choose(k.key, sectionFor(sectionsOf(all.data.verses, k.key), current.current)?.id)}>{k.label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {section && (
+        <div className="lx-sectionnav" data-testid="section-nav">
+          <button type="button" className="lx-step" aria-label={`Previous ${by}`} disabled={at <= 0} onClick={() => choose(by, sections[at - 1].id)}>&lsaquo;</button>
+          <select aria-label="Section" value={section.id} onChange={(e) => choose(by, Number(e.target.value))}>
+            {sections.map((x) => <option key={x.id} value={x.id}>{x.label} &middot; {verseRange(x)}</option>)}
+          </select>
+          <button type="button" className="lx-step" aria-label={`Next ${by}`} disabled={at >= sections.length - 1} onClick={() => choose(by, sections[at + 1].id)}>&rsaquo;</button>
+        </div>
+      )}
+      {!section && ranged && <p><Link to={`/listen/${id}`}>Show the whole Surah</Link></p>}
       <PassageViewer surah={id} from={first} to={last} startVerse={start} onVerseChange={onVerse} />
     </>
   )

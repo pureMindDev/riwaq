@@ -394,3 +394,17 @@ fieldset.card > legend + * { clear: both; }
   width: 6rem; min-height: 48px; text-align: center; font: inherit; font-size: 1.2rem; font-weight: 700; color: var(--emerald-900);
   background: #fff; border: 1px solid var(--line); border-radius: 12px;
 }
+
+/* ---------- Read by (page, juz, hizb ...) ---------- */
+.lx-readby { margin: 0.25rem 0 0.9rem; }
+.lx-readby-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.lx-chips { display: flex; gap: 0.45rem; overflow-x: auto; padding-bottom: 0.2rem; scrollbar-width: thin; }
+.lx-chip {
+  flex: none; font: inherit; font-weight: 600; min-height: 40px; padding: 0 1rem; cursor: pointer; white-space: nowrap;
+  background: #fff; color: var(--emerald-900); border: 1px solid var(--line); border-radius: 999px;
+}
+.lx-chip:hover { border-color: var(--emerald-700); }
+.lx-chip[aria-pressed='true'] { background: var(--emerald-900); border-color: var(--emerald-900); color: #fff; }
+.lx-sectionnav { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1rem; }
+.lx-sectionnav select { flex: 1; min-width: 0; min-height: 48px; border-radius: 999px; border-color: var(--line); font-weight: 600; text-align: center; }
+.lx-sectionnav .lx-step { width: 44px; height: 44px; font-size: 1.6rem; }

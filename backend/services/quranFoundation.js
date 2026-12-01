@@ -200,7 +200,12 @@ export function createQuranService({ config, fetchImpl = fetch, now = Date.now }
           if (typeof v.verse_number !== 'number' || typeof v.verse_key !== 'string' || typeof v.text_uthmani !== 'string') {
             throw bad()
           }
-          return { verseKey: v.verse_key, verseNumber: v.verse_number, textUthmani: v.text_uthmani }
+          // Where the verse sits in the Mushaf. Passed on only when the provider gives a real number; never guessed.
+          const n = (x) => (Number.isInteger(x) && x > 0 ? x : undefined)
+          return {
+            verseKey: v.verse_key, verseNumber: v.verse_number, textUthmani: v.text_uthmani,
+            page: n(v.page_number), juz: n(v.juz_number), hizb: n(v.hizb_number), rub: n(v.rub_el_hizb_number), ruku: n(v.ruku_number),
+          }
         })
         .filter((v) => v.verseNumber >= start && v.verseNumber <= end)
         .sort((a, b) => a.verseNumber - b.verseNumber)

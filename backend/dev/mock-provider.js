@@ -57,7 +57,7 @@ export function createMockProvider() {
     if ((m = p.match(/^\/verses\/by_chapter\/(\d+)$/))) {
       const c = CHAPTERS.find((c) => c.id === Number(m[1]))
       if (!c) return json(200, { verses: [], pagination: { next_page: null } })
-      const all = Array.from({ length: c.verses_count }, (_, i) => ({ verse_number: i + 1, verse_key: `${c.id}:${i + 1}`, text_uthmani: verseText(i + 1) }))
+      const all = Array.from({ length: c.verses_count }, (_, i) => ({ verse_number: i + 1, verse_key: `${c.id}:${i + 1}`, text_uthmani: verseText(i + 1), page_number: 2 + Math.floor(i / 20), juz_number: i < 10 ? 1 : 2, hizb_number: i < 10 ? 1 : i < 35 ? 2 : 3, rub_el_hizb_number: Math.floor(i / 8) + 1, ruku_number: Math.floor(i / 15) + 1 }))
       return json(200, paginate(all, 'verses'))
     }
     if (p === '/resources/chapter_reciters') return json(200, { reciters: [

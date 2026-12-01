@@ -21,7 +21,7 @@ function fake(calls = []) {
     let m = /^\/surah\/(\d+)\/quran-uthmani$/.exec(p)
     if (m) {
       const n = Number(m[1])
-      return ok({ ...surahs[n - 1], ayahs: [1, 2, 3, 4, 5].map((k) => ({ number: n * 10 + k, numberInSurah: k, text: k === 1 && n !== 1 && n !== 9 ? `${BASMALA} كلمة أولى` : `كلمة ${k}` })) })
+      return ok({ ...surahs[n - 1], ayahs: [1, 2, 3, 4, 5].map((k) => ({ number: n * 10 + k, numberInSurah: k, page: 5, juz: 2, hizbQuarter: 6, ruku: 9, text: k === 1 && n !== 1 && n !== 9 ? `${BASMALA} كلمة أولى` : `كلمة ${k}` })) })
     }
     m = /^\/surah\/(\d+)\/(ar\.\w+)$/.exec(p)
     if (m) return ok({ ayahs: [1, 2, 3, 4, 5].map((k) => ({ number: Number(m[1]) * 10 + k, numberInSurah: k, audio: `https://cdn.example/${m[2]}/${Number(m[1]) * 10 + k}.mp3` })) })
@@ -57,6 +57,12 @@ test('basmala is removed from verse 1 only where it is not part of the verse', (
   assert.equal(stripBasmala(9, 1, `${BASMALA} كلمة`), `${BASMALA} كلمة`)
   assert.equal(stripBasmala(3, 2, `${BASMALA} كلمة`), `${BASMALA} كلمة`)
   assert.equal(stripBasmala(3, 1, 'كلمة أولى'), 'كلمة أولى')
+})
+
+test('verses carry their Mushaf position when the source gives it (hizb is worked out from the quarter)', async () => {
+  const q = createAlquranCloud({ fetchImpl: fake() })
+  const { verses } = await q.getVerses(3, 1, 1)
+  assert.deepEqual([verses[0].page, verses[0].juz, verses[0].hizb, verses[0].rub, verses[0].ruku], [5, 2, 2, 6, 9])
 })
 
 test('lists all 114 Surahs, verses, juzs, and reciters with ids that start at 100001', async () => {
