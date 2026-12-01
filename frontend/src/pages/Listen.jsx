@@ -238,7 +238,7 @@ function SurahView({ id }) {
         </div>
       )}
       {!section && ranged && <p><Link to={`/listen/${id}`}>Show the whole Surah</Link></p>}
-      <PassageViewer surah={id} from={first} to={last} startVerse={start} onVerseChange={onVerse} />
+      <PassageViewer surah={id} from={first} to={last} startVerse={start} onVerseChange={onVerse} defaultLayout="page" offerLayout />
     </>
   )
 }

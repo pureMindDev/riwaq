@@ -9,7 +9,16 @@ import Player from './Player.jsx'
 import QuranText from './QuranText.jsx'
 
 // Shows the verses of a passage with audio. Used by Listen, Tahfidh and Muraja'ah.
-export default function PassageViewer({ surah, from, to, startVerse, onVerseChange, allowHideText = false }) {
+const LAYOUT_KEY = 'riwaq:layout'
+const readLayout = (fallback) => {
+  try { const v = localStorage.getItem(LAYOUT_KEY); return v === 'page' || v === 'list' ? v : fallback } catch { return fallback }
+}
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+export const arabicNumber = (n) => String(n).replace(/\d/g, (d) => ARABIC_DIGITS[d])
+
+export default function PassageViewer({ surah, from, to, startVerse, onVerseChange, allowHideText = false, defaultLayout = 'list', offerLayout = false }) {
+  const [layout, setLayoutState] = useState(() => (offerLayout ? readLayout(defaultLayout) : defaultLayout))
+  const setLayout = (v) => { setLayoutState(v); try { localStorage.setItem(LAYOUT_KEY, v) } catch { /* private mode: just not remembered */ } }
   const settings = usePrefs()
   const [index, setIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
@@ -69,8 +78,8 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
   if (audioLoading) disabledReason = 'Loading recitation…'
   else if (!audioProblem && current && !url) disabledReason = 'No audio is available for this verse.'
 
-  return (
-    <div className="viewer">
+  const textFirst = layout === 'page' && !hidden // a reading page leads with the text; the reciter controls come after it
+  const toolsEl = (
       <div className="viewer-tools">
         {reciterList && reciterList.length > 0 && (
           <div className="field">
@@ -93,6 +102,40 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
         </div>
         <p className="muted small-print">Text: Uthmani script. Recitation: {reciter ? reciter.name : 'loading…'}.</p>
       </div>
+  )
+
+  return (
+    <div className="viewer">
+      {offerLayout && (
+          <div className="lx-chips" role="group" aria-label="Layout">
+            <button type="button" className="lx-chip" aria-pressed={layout === 'page'} onClick={() => setLayout('page')}>Page view</button>
+            <button type="button" className="lx-chip" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>Verse list</button>
+          </div>
+        )}
+      {!textFirst && toolsEl}
+      {textFirst ? (
+        <div className="mushaf" lang="ar" dir="rtl" translate="no" data-testid="mushaf-page" aria-label="Verses">
+          <p className="mushaf-text">
+            {list.map((v, i) => (
+              <span key={v.verseKey}>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  ref={i === index ? activeRef : null}
+                  className={`mv ${i === index ? 'mv-active' : ''}`}
+                  aria-current={i === index ? 'true' : undefined}
+                  aria-label={`Verse ${v.verseNumber}`}
+                  onClick={() => select(i)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i) } }}
+                >
+                  {v.textUthmani}
+                  <span className="mv-end" aria-hidden="true">{arabicNumber(v.verseNumber)}</span>
+                </span>{' '}
+              </span>
+            ))}
+          </p>
+        </div>
+      ) : (
       <ol className="verse-list" aria-label="Verses">
         {list.map((v, i) => (
           <li key={v.verseKey}>
@@ -109,6 +152,9 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
           </li>
         ))}
       </ol>
+      )}
+
+      {textFirst && toolsEl}
 
       {usingFallback && <p className="status-note" role="note">Your saved reciter isn&rsquo;t available, so {reciter.name} is shown instead.</p>}
       {audioProblem}

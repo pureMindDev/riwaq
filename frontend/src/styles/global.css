@@ -408,3 +408,22 @@ fieldset.card > legend + * { clear: both; }
 .lx-sectionnav { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1rem; }
 .lx-sectionnav select { flex: 1; min-width: 0; min-height: 48px; border-radius: 999px; border-color: var(--line); font-weight: 600; text-align: center; }
 .lx-sectionnav .lx-step { width: 44px; height: 44px; font-size: 1.6rem; }
+
+/* ---------- Mushaf-style page ---------- */
+.mushaf {
+  margin: 1rem 0; padding: 1.4rem 1.2rem; background: #fffdf7; border: 1px solid #d9cfb3; border-radius: var(--radius);
+  box-shadow: inset 0 0 0 5px #fffdf7, inset 0 0 0 6px #e6dcc0;
+}
+.mushaf-text {
+  margin: 0; font-family: var(--font-quran); font-size: clamp(1.55rem, 4.6vw, 2.1rem); line-height: 2.5; color: #14231d;
+  text-align: justify; text-align-last: center; text-justify: inter-word;
+}
+.mv { cursor: pointer; border-radius: 8px; padding: 0.1rem 0.15rem; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background 0.15s; }
+.mv:hover { background: #f3ecd7; }
+.mv-active { background: #dcefe6; box-shadow: 0 0 0 2px #dcefe6; }
+.mv:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.mv-end {
+  display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; margin-inline: 0.3em; padding: 0 0.15em;
+  font-family: var(--font-quran); font-size: 0.62em; line-height: 1; color: var(--emerald-900);
+  border: 1.5px solid var(--gold-500); border-radius: 50%; vertical-align: middle; background: var(--gold-100);
+}
