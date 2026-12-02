@@ -114,7 +114,7 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
         )}
       {!textFirst && toolsEl}
       {textFirst ? (
-        <div className="mushaf" lang="ar" dir="rtl" translate="no" data-testid="mushaf-page" aria-label="Verses">
+        <div className="mushaf" lang="ar" dir="rtl" translate="no" data-testid="flow-page" aria-label="Verses">
           <p className="mushaf-text">
             {list.map((v, i) => (
               <span key={v.verseKey}>

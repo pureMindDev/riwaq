@@ -68,7 +68,21 @@ export function createMockProvider() {
     // MOCK page (not the real Mushaf layout): page 1 is surah 1 verses 1-3 and surah 2 verses 1-2.
     if ((m = p.match(/^\/verses\/by_page\/(\d+)$/))) {
       if (Number(m[1]) !== 1) return json(200, { verses: [], pagination: { next_page: null } })
-      const all = ['1:1', '1:2', '1:3', '2:1', '2:2'].map((k) => ({ verse_key: k }))
+      // With words=true: MOCK line layout. Lines: 1:1 -> 1, 1:2 -> 2, 1:3 -> 3, 2:1 + start of 2:2 -> 4, rest of 2:2 -> 5,
+      // and one extra word of 2:2 that sits on page 2 (it must be left out of page 1).
+      const wordsOf = (key, n) => {
+        const place = { '1:1': () => 1, '1:2': () => 2, '1:3': () => 3, '2:1': () => 4, '2:2': (i) => (i <= 2 ? 4 : 5) }[key]
+        const out = []
+        for (let i = 1; i <= n; i++) {
+          const end = key === '2:2' ? i === 4 : i === n
+          out.push({ position: i, page_number: key === '2:2' && i === 5 ? 2 : 1, v1_page: 1, line_number: place(i), char_type_name: end ? 'end' : 'word', code_v1: String.fromCharCode(0xfb50 + i), text_uthmani: end ? '\u0661' : `\u0643\u0644\u0645\u0629${i}` })
+        }
+        return out
+      }
+      const all = ['1:1', '1:2', '1:3', '2:1', '2:2'].map((k) => ({
+        verse_key: k, juz_number: 1,
+        ...(url.searchParams.get('words') === 'true' ? { words: wordsOf(k, k === '2:2' ? 5 : 4) } : {}),
+      }))
       return json(200, paginate(all, 'verses'))
     }
     // MOCK Juz mapping (not the real one): two tiny "Ajza'" so milestones can be tested.

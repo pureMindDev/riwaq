@@ -65,6 +65,7 @@ export const api = {
   reciters: () => request('/reciters').then((b) => Object.assign(b.reciters, { featured: b.featured || [] })),
   juzs: () => request('/juzs').then((b) => b.juzs),
   page: (n) => request(`/pages/${n}`),
+  mushafPage: (n) => request(`/mushaf/pages/${n}`),
   assessmentQuestions: () => request('/assessment/questions').then((b) => b.questions),
 
   // account

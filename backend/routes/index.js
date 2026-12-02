@@ -35,6 +35,7 @@ export function createRoutes(services) {
   r.get('/reciters', quran.reciters)
   r.get('/juzs', quran.juzs)
   r.get('/pages/:n', quran.page)
+  r.get('/mushaf/pages/:n', quran.mushafPage)
 
   // ---- accounts
   const a = authController(services)

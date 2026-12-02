@@ -59,6 +59,21 @@ test('page lookup returns the verse ranges of a page, 404 for a page with none, 
   for (const bad of ['/api/pages/0', '/api/pages/605', '/api/pages/abc']) assert.equal((await get(bad)).status, 400, bad)
 })
 
+test('a Mushaf page comes back line by line, keeping only the words that sit on that page', async () => {
+  const r = await get('/api/mushaf/pages/1')
+  assert.equal(r.status, 200)
+  const b = r.body
+  assert.equal(b.page, 1); assert.equal(b.fontPage, 1); assert.equal(b.juz, 1)
+  assert.deepEqual(b.lines.map((l) => l.line), [1, 2, 3, 4, 5])
+  assert.deepEqual(b.lines.map((l) => l.surahStart ?? null), [1, null, null, 2, null], 'a Surah heading is flagged where verse 1 begins')
+  assert.deepEqual([...new Set(b.lines[3].words.map((w) => w.verseKey))], ['2:1', '2:2'], 'one line can hold the end of one verse and the start of the next')
+  assert.equal(b.lines[4].words.at(-1).type, 'end')
+  assert.equal(b.lines.flatMap((l) => l.words).some((w) => w.glyph === String.fromCharCode(0xfb50 + 5) && w.verseKey === '2:2'), false, 'the word on page 2 is left out')
+  assert.deepEqual(b.verses.map((v) => v.verseKey), ['1:1', '1:2', '1:3', '2:1', '2:2'])
+  assert.equal((await get('/api/mushaf/pages/2')).status, 404)
+  for (const bad of ['/api/mushaf/pages/0', '/api/mushaf/pages/605', '/api/mushaf/pages/x']) assert.equal((await get(bad)).status, 400, bad)
+})
+
 test('bad credentials surface as 502 without leaking the secret; no credentials gives 503', async () => {
   const bad = await startStack({ db: false, env: { QF_CLIENT_SECRET: 'wrong-secret' } })
   const r = await bad.call('GET', '/api/chapters')

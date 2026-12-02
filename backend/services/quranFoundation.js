@@ -186,6 +186,48 @@ export function createQuranService({ config, fetchImpl = fetch, now = Date.now }
         return { page, ranges: [...by.values()].sort((a, b) => a.surah - b.surah) }
       }),
 
+    // One real Madinah Mushaf page, line by line (QCF V1 glyph set): { page, fontPage, juz, lines: [{ line, surahStart?, words: [...] }], verses }.
+    // Follows the Quran Foundation "Page Layout" guide: verses/by_page with words=true and word_fields incl. line_number and code_v1.
+    // The data has NO lines for Surah headings or the Bismillah, so the page shows those itself. NOT verified against a live account.
+    getMushafPage: (page) =>
+      cached(`mushaf:${page}`, async () => {
+        const raw = await getAllPages(`/verses/by_page/${page}`, {
+          words: 'true',
+          word_fields: 'code_v1,v1_page,page_number,line_number,text_uthmani,verse_key,position,char_type_name',
+        }, 'verses')
+        const byLine = new Map()
+        const verses = []
+        let fontPage = null
+        let juz
+        for (const v of raw) {
+          const m = /^(\d+):(\d+)$/.exec(String(v?.verse_key))
+          if (!m || !Array.isArray(v.words)) throw bad()
+          let onPage = 0
+          for (const w of v.words) {
+            if (!w || typeof w !== 'object') throw bad()
+            if (w.page_number !== page) continue // a verse that runs over a page break lists all its words: keep only this page's
+            if (!Number.isInteger(w.line_number) || w.line_number < 1 || w.line_number > 16 || !Number.isInteger(w.position)
+              || typeof w.code_v1 !== 'string' || !w.code_v1 || typeof w.text_uthmani !== 'string') throw bad()
+            if (fontPage === null && Number.isInteger(w.v1_page) && w.v1_page >= 1 && w.v1_page <= 604) fontPage = w.v1_page
+            const line = byLine.get(w.line_number) || { line: w.line_number, words: [] }
+            line.words.push({ verseKey: v.verse_key, position: w.position, type: w.char_type_name === 'end' ? 'end' : 'word', glyph: w.code_v1, text: w.text_uthmani })
+            byLine.set(w.line_number, line)
+            onPage++
+          }
+          if (onPage > 0) {
+            verses.push({ verseKey: v.verse_key, surah: Number(m[1]), verse: Number(m[2]) })
+            if (juz === undefined && Number.isInteger(v.juz_number) && v.juz_number > 0) juz = v.juz_number
+          }
+        }
+        if (byLine.size === 0) throw new AppError('NOT_FOUND', 'The provider has no line layout for this page.', 404)
+        const lines = [...byLine.values()].sort((a, b) => a.line - b.line)
+        for (const l of lines) {
+          const f = l.words[0]
+          if (f.type === 'word' && f.position === 1 && /:1$/.test(f.verseKey)) l.surahStart = Number(f.verseKey.split(':')[0])
+        }
+        return { page, fontPage: fontPage ?? page, juz, lines, verses }
+      }),
+
     // Returns verses in [from, to]. Never substitutes or pads missing verses.
     async getVerses(chapterId, from, to) {
       const chapter = await service.getChapter(chapterId)

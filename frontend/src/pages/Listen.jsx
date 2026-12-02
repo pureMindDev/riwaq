@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import AsyncMessage from '../components/AsyncMessage.jsx'
 import PassageViewer from '../components/PassageViewer.jsx'
+import MushafReader from '../components/MushafReader.jsx'
 import { useChapters } from '../context/Chapters.jsx'
 import { usePrefs } from '../hooks/usePrefs.js'
 import { prefs } from '../lib/prefs.js'
@@ -63,10 +64,21 @@ function ByJuz() {
   )
 }
 
+function PageFallback({ page }) {
+  const p = useAsync(() => api.page(page), [page])
+  return (
+    <>
+      <AsyncMessage status={p.status} error={p.error} onRetry={p.retry} loadingText="Loading page…" />
+      {p.status === 'success' && <PassageRows ranges={p.data.ranges} />}
+    </>
+  )
+}
+
 function ByPage() {
-  const [text, setText] = useState('1')
+  const [params, setParams] = useSearchParams()
+  const [text, setText] = useState(() => String(parseBounded(params.get('p') ?? '', 1, 604) ?? 1))
   const n = parseBounded(text, 1, 604)
-  const page = useAsync(() => api.page(n), [n], { enabled: n !== null })
+  useEffect(() => { if (n !== null) setParams({ tab: 'page', p: String(n) }, { replace: true }) }, [n, setParams])
   const go = (d) => setText(String(Math.min(604, Math.max(1, (n ?? 1) + d))))
   return (
     <>
@@ -82,8 +94,7 @@ function ByPage() {
         <button type="button" className="lx-step" onClick={() => go(1)} disabled={n === null || n >= 604} aria-label="Next page">&rsaquo;</button>
       </div>
       {n === null && <p className="muted" role="alert">Enter a page number from 1 to 604.</p>}
-      {n !== null && <AsyncMessage status={page.status} error={page.error} onRetry={page.retry} loadingText="Loading page…" />}
-      {n !== null && page.status === 'success' && <PassageRows ranges={page.data.ranges} />}
+      {n !== null && <MushafReader page={n} fallback={<PageFallback page={n} />} />}
     </>
   )
 }
@@ -91,7 +102,8 @@ function ByPage() {
 function SurahList() {
   const ch = useChapters()
   const { lastPosition } = usePrefs()
-  const [mode, setMode] = useState('surah')
+  const [params, setParams] = useSearchParams()
+  const [mode, setMode] = useState(() => (['juz', 'page'].includes(params.get('tab')) ? params.get('tab') : 'surah'))
   const [open, setOpen] = useState(false)
   const [f, setF] = useState(EMPTY)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
@@ -116,7 +128,7 @@ function SurahList() {
         <>
           <div className="lx-tabs" role="group" aria-label="Browse by">
             {MODES.map(([key, label]) => (
-              <button key={key} type="button" className="lx-tab" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
+              <button key={key} type="button" className="lx-tab" aria-pressed={mode === key} onClick={() => { setMode(key); setParams(key === 'surah' ? {} : { tab: key }, { replace: true }) }}>{label}</button>
             ))}
           </div>
           {mode === 'juz' && <ByJuz />}
@@ -202,6 +214,12 @@ function SurahView({ id }) {
     setParams(next, { replace: true })
   }
   const at = section ? sections.indexOf(section) : -1
+  const onMushafVerse = useCallback((key) => {
+    const [s, v] = key.split(':').map(Number)
+    if (s === id) current.current = v
+    prefs.setLastPosition({ surah: s, surahName: ch.byId(s)?.nameSimple, verse: v })
+  }, [id, ch])
+  const viewer = <PassageViewer surah={id} from={first} to={last} startVerse={start} onVerseChange={onVerse} defaultLayout="page" offerLayout />
 
   if (ch.status !== 'success') {
     return <><PageHeader title="Listen & Practise" /><AsyncMessage status={ch.status} error={ch.error} onRetry={ch.retry} /></>
@@ -209,6 +227,8 @@ function SurahView({ id }) {
   if (!chapter) {
     return <><PageHeader title="Surah not found" /><p><Link to="/listen">Back to all Surahs</Link></p></>
   }
+  // A link such as ?by=page must not flash the plain layout while the page and Juz numbers are still arriving.
+  const waiting = Boolean(params.get('by')) && all.status === 'loading'
   const reading = section
     ? `${section.label}: ${verseRange(section)} of ${chapter.versesCount}.`
     : ranged ? `Verses ${first} to ${last} of ${chapter.versesCount}.` : `${chapter.versesCount} verses.`
@@ -238,7 +258,9 @@ function SurahView({ id }) {
         </div>
       )}
       {!section && ranged && <p><Link to={`/listen/${id}`}>Show the whole Surah</Link></p>}
-      <PassageViewer surah={id} from={first} to={last} startVerse={start} onVerseChange={onVerse} defaultLayout="page" offerLayout />
+      {waiting ? <AsyncMessage status="loading" loadingText="Loading…" /> : by === 'page' && section
+        ? <MushafReader page={section.id} selectedKey={`${id}:${start}`} onVerse={onMushafVerse} fallback={viewer} />
+        : viewer}
     </>
   )
 }

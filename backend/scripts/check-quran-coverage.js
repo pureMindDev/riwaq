@@ -3,6 +3,7 @@
 //   node --env-file=.env scripts/check-quran-coverage.js [reciterId] [--audio]
 //   node --env-file=.env scripts/check-quran-coverage.js --reciters     (lists reciters; says whether Al-Minshawi Mu'allim is served)
 //
+//   node --env-file=.env scripts/check-quran-coverage.js --mushaf-page=1               (one real Mushaf page, line by line)
 //   node --env-file=.env scripts/check-quran-coverage.js --chapter-reciters [probe=ID]   (the separate whole-surah catalogue)
 //
 // For all 114 Surahs it asks the provider for the verse text and (with --audio, needs a reciterId) the verse audio,
@@ -54,6 +55,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const config = loadConfig()
   const quran = createQuranService({ config })
   if (!quran.configured) { console.error('Set QF_CLIENT_ID and QF_CLIENT_SECRET in .env first.'); process.exit(2) }
+  const mp = args.find((a) => /^--mushaf-page=\d+$/.test(a))
+  if (mp) {
+    // One real Mushaf page, line by line, as the app would draw it. Use it to see what your account really returns.
+    const n = Number(mp.split('=')[1])
+    try {
+      const d = await quran.getMushafPage(n)
+      console.log(`Page ${d.page} (font page ${d.fontPage}${d.juz ? `, Juz ${d.juz}` : ''}): ${d.lines.length} lines, ${d.lines.reduce((a, l) => a + l.words.length, 0)} words, ${d.verses.length} verses.`)
+      for (const l of d.lines) console.log(`  line ${String(l.line).padStart(2)}: ${String(l.words.length).padStart(2)} words, verses ${[...new Set(l.words.map((w) => w.verseKey))].join(' ')}${l.surahStart ? `   <- Surah ${l.surahStart} begins` : ''}`)
+      const missing = [...Array(15)].map((_, i) => i + 1).filter((i) => !d.lines.some((l) => l.line === i))
+      console.log(missing.length ? `Lines with no words (Surah headings, Bismillah or the page is short): ${missing.join(', ')}` : 'All 15 lines have words.')
+      console.log(`Font: https://verses.quran.foundation/fonts/quran/hafs/v1/woff2/p${String(d.fontPage).padStart(3, '0')}.woff2`)
+    } catch (e) { console.log(`Could not load page ${n}: ${e.code || ''} ${e.message}`); process.exit(1) }
+    process.exit(0)
+  }
   if (args.includes('--chapter-reciters')) {
     // The WHOLE-SURAH catalogue (separate ids). Prints every entry that looks like Al-Minshawi, and the raw answer for one
     // chapter so the real response shape can be checked before any code relies on it.
