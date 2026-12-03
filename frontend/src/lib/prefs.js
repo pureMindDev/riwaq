@@ -2,7 +2,9 @@
 // the player's repeat settings, the chosen reciter, and the last verse listened to.
 // Learning progress lives on the server, in the learner's account.
 export const PREFS_KEY = 'digital-tahfidh:prefs:v1'
-const defaults = () => ({ reciterId: null, repeat: 1, autoAdvance: true, lastPosition: null })
+export const READER_VIEWS = ['mushaf', 'list']
+export const READER_WIDTHS = ['compact', 'comfortable', 'large']
+const defaults = () => ({ reciterId: null, repeat: 1, autoAdvance: true, lastPosition: null, readerView: 'mushaf', readerWidth: 'comfortable' })
 
 export function createPrefs(storage) {
   const listeners = new Set()
@@ -15,7 +17,11 @@ export function createPrefs(storage) {
         reciterId: Number.isInteger(data.reciterId) ? data.reciterId : null,
         repeat: [0, 1, 3, 5, 10].includes(data.repeat) ? data.repeat : 1,
         autoAdvance: data.autoAdvance !== false,
-        lastPosition: data.lastPosition && Number.isInteger(data.lastPosition.surah) && Number.isInteger(data.lastPosition.verse) ? data.lastPosition : null,
+        lastPosition: data.lastPosition && Number.isInteger(data.lastPosition.surah) && Number.isInteger(data.lastPosition.verse)
+          ? { ...data.lastPosition, page: Number.isInteger(data.lastPosition.page) && data.lastPosition.page >= 1 && data.lastPosition.page <= 604 ? data.lastPosition.page : undefined }
+          : null,
+        readerView: READER_VIEWS.includes(data.readerView) ? data.readerView : 'mushaf',
+        readerWidth: READER_WIDTHS.includes(data.readerWidth) ? data.readerWidth : 'comfortable',
       }
     }
   } catch { state = defaults() } // unreadable preferences are not worth keeping
@@ -31,7 +37,7 @@ export function createPrefs(storage) {
     set: (patch) => commit({ ...state, ...patch }),
     setLastPosition(pos) {
       const c = state.lastPosition
-      if (!c || c.surah !== pos.surah || c.verse !== pos.verse) commit({ ...state, lastPosition: pos })
+      if (!c || c.surah !== pos.surah || c.verse !== pos.verse || c.page !== pos.page) commit({ ...state, lastPosition: pos })
     },
     clear: () => commit(defaults()),
   }

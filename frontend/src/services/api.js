@@ -66,6 +66,10 @@ export const api = {
   juzs: () => request('/juzs').then((b) => b.juzs),
   page: (n) => request(`/pages/${n}`),
   mushafPage: (n) => request(`/mushaf/pages/${n}`),
+  // The reader's bundled data: always available, no provider needed.
+  readerIndex: () => request('/reader/index'),
+  readerPage: (n) => request(`/reader/pages/${n}`),
+  readerLocate: (surah, verse) => request(`/reader/locate?surah=${surah}&verse=${verse}`),
   assessmentQuestions: () => request('/assessment/questions').then((b) => b.questions),
 
   // account

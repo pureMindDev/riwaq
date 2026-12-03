@@ -135,3 +135,12 @@ test('unknown API route is a JSON 404 and status reports the database', async ()
   assert.equal((await get('/api/nope')).status, 404)
   assert.equal((await get('/api/status')).body.quran.configured, true)
 })
+
+test('the reader serves its bundled pages with no provider and no account, and finds a verse’s page', async () => {
+  const p = await get('/api/reader/pages/42')
+  assert.equal(p.status, 200)
+  assert.ok(p.body.verses.some((v) => v.verseKey === '2:255'))
+  assert.equal((await get('/api/reader/locate?surah=2&verse=255')).body.page, 42)
+  assert.equal((await get('/api/reader/index')).body.surahs.length, 114)
+  for (const bad of ['/api/reader/pages/0', '/api/reader/pages/605', '/api/reader/locate?surah=2&verse=287', '/api/reader/locate?surah=2']) assert.equal((await get(bad)).status, 400, bad)
+})

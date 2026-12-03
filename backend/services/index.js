@@ -1,5 +1,6 @@
 // Builds every service once and wires them together (a tiny dependency-injection container).
 import { createQuranService } from './quranFoundation.js'
+import { createMushafData } from './mushafData.js'
 import { createAlquranCloud, createCombinedQuran } from './alquranCloud.js'
 import { createRecitationEngine } from './recitationEngine.js'
 import { createLetterEngine } from './letterEngine.js'
@@ -31,5 +32,5 @@ export function createServices({ config, fetchImpl }) {
   const auth = createAuthService({ config })
   const plan = createPlanService({ quran, passages, milestones, foundation, student })
   const recitation = createRecitationAssessmentService({ quran, engine, passages, letterEngine })
-  return { config, quran, engine, letterEngine, planItems, revision, milestones, passages, student, foundation, assessment, auth, plan, recitation }
+  return { config, quran, mushaf: createMushafData(), engine, letterEngine, planItems, revision, milestones, passages, student, foundation, assessment, auth, plan, recitation }
 }

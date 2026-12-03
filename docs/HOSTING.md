@@ -99,14 +99,9 @@ Things to know about the free plans:
 - After each `git push`, Render and Vercel redeploy by themselves. Environment variable changes on Render redeploy the backend; a change to `VITE_API_BASE_URL` on Vercel needs a new deploy of the frontend (Deployments > Redeploy).
 
 
-## Free AI engine: Hugging Face Space (try this first if you cannot pay)
-The folder `engine-space/` is a ready-to-upload Space. UNTESTED on Hugging Face: I could not run it there.
-Hugging Face's docs say free Spaces have 2 vCPU and 16 GB RAM, **sleep when unused**, and have a **non-persistent disk** (the model is downloaded again after each wake-up, so the first check after a sleep is very slow).
-Docker Spaces are paid, which is why this uses the Gradio SDK with `app.py` starting the engine itself.
-1. huggingface.co > New Space. Name `riwaq-engine`, SDK **Gradio**, hardware **CPU basic (free)**. Visibility public is simplest; the engine refuses requests without the secret key.
-2. Upload the files inside `engine-space/` (app.py, server.py, recite.py, letters.py, requirements.txt, packages.txt, README.md) to the Space's Files tab.
-3. Space Settings > Variables and secrets > New secret: `ENGINE_API_KEY` = a long random value (the same one you will use as `LETTER_ENGINE_KEY` on Render).
-4. Wait for the build and for the log to show "Application startup complete".
-5. Your engine address is `https://YOUR-USER-riwaq-engine.hf.space`. Open `/health` on it: `{"ok":true,...}`.
-6. On Render (riwaq-api > Environment) set `LETTER_ENGINE_URL` to that address and `LETTER_ENGINE_KEY` to the same secret.
-Limits to expect: it sleeps (a learner may wait minutes after a quiet period), and Hugging Face may change its free tier. If it does not work, the other free route is Oracle Cloud's Always Free ARM server.
+## Free AI engine: what works and what does not (checked 2026-11-27)
+- **Hugging Face Spaces: does NOT work for free.** Its sign-up screen shows Gradio and Docker Spaces as paid; the free Static Spaces cannot run Python or the model. (An earlier version of this guide wrongly suggested it.)
+- **Your own computer, free, for testing:** run the engine as in `engine/README.md`, then expose it with a free Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:8000`), put the `https://...trycloudflare.com` address into Render's `LETTER_ENGINE_URL` and the same secret into `LETTER_ENGINE_KEY`. The address changes each time you restart the tunnel and only works while your computer is on. Fine for a teacher-testing session, not for learners.
+- **Oracle Cloud Always Free (ARM server, up to 24 GB RAM, always on):** free, but sign-up needs a card for verification and may refuse some cards; capacity is sometimes unavailable; the engine has not been tried on ARM.
+- **Pay-per-use hosts (Google Cloud Run, Modal, RunPod):** nearly free at low traffic, but most need a card and none were tested here.
+- Without any engine the site still works (reading, listening, planning); AI checks and recitation passing are off. Leave `LETTER_ENGINE_URL` empty on Render in that case.

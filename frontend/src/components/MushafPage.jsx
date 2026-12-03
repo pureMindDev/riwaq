@@ -5,8 +5,9 @@ import { BISMILLAH, arabicNumber, buildPageItems, fontName, firstWordFlags, sura
 // One real Mushaf page: the provider's lines, drawn with that page's own font (mode "glyph") or, if the font could not be loaded,
 // with the plain Arabic text of the same words in the same lines (mode "text"). The text size is chosen so the widest line fills
 // the page; every other line is then spread to the same width, as in print.
-export default function MushafPage({ data, mode, selectedKey, onSelect }) {
-  const ch = useChapters()
+export default function MushafPage({ data, mode, selectedKey, onSelect, byId: byIdProp }) {
+  const ctx = useChapters()
+  const ch = byIdProp ? { byId: byIdProp } : ctx
   const items = useMemo(() => buildPageItems(data.lines, ch.byId), [data.lines, ch.byId])
   const flags = useMemo(() => firstWordFlags(items), [items])
   const bodyRef = useRef(null)

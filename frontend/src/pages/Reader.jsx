@@ -1,0 +1,347 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import AsyncMessage from '../components/AsyncMessage.jsx'
+import Attribution from '../components/Attribution.jsx'
+import MushafPage from '../components/MushafPage.jsx'
+import Player from '../components/Player.jsx'
+import NotFound from './NotFound.jsx'
+import { useAsync } from '../hooks/useAsync.js'
+import { useReciterAudio } from '../hooks/useReciterAudio.js'
+import { usePrefs } from '../hooks/usePrefs.js'
+import { api } from '../services/api.js'
+import { prefs, READER_WIDTHS } from '../lib/prefs.js'
+import { createOrder } from '../lib/reader.js'
+import { typesetPage } from '../lib/typeset.js'
+import { arabicNumber, surahsOnPage } from '../lib/mushaf.js'
+import { LENGTHS, PLACES, SORTS, filterSurahs } from '../lib/surahFilter.js'
+
+const PLACE_WORD = { makkah: 'Makki', madinah: 'Madani' }
+const TABS = [['surah', 'Surah'], ['juz', 'Juz'], ['hizb', 'Hizb'], ['page', 'Page']]
+const pageLink = (n, key) => `/listen/page/${n}${key ? `?v=${key}` : ''}`
+
+// ---------------------------------------------------------------- navigator (Surah / Juz / Hizb / Page)
+function Navigator({ index, page, onGo, onClose }) {
+  const [tab, setTab] = useState('surah')
+  const [f, setF] = useState({ q: '', place: 'all', length: 'all', sort: 'mushaf' })
+  const [text, setText] = useState(String(page))
+  const searchRef = useRef(null)
+  const shown = useMemo(() => filterSurahs(index.surahs, f), [index, f])
+  const n = /^\d{1,3}$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 604 ? Number(text) : null
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const filtering = f.q.trim() !== '' || f.place !== 'all' || f.length !== 'all' || f.sort !== 'mushaf'
+
+  useEffect(() => { searchRef.current?.focus() }, [])
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="rd-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="rd-sheet" role="dialog" aria-modal="true" aria-label="Go to">
+        <div className="rd-sheet-head">
+          <div className="rd-tabs" role="group" aria-label="Go to by">
+            {TABS.map(([k, label]) => <button key={k} type="button" className="rd-tab" aria-pressed={tab === k} onClick={() => setTab(k)}>{label}</button>)}
+          </div>
+          <button type="button" className="rd-x" aria-label="Close" onClick={onClose}>&times;</button>
+        </div>
+        <div className="rd-sheet-body">
+          {tab === 'surah' && (
+            <>
+              <div className="rd-search">
+                <label htmlFor="rd-q" className="lx-sr">Find a Surah</label>
+                <input id="rd-q" ref={searchRef} type="search" value={f.q} onChange={set('q')} placeholder="Search by name, meaning or number" />
+              </div>
+              <div className="rd-filters">
+                <div className="lx-chips" role="group" aria-label="Revealed in">
+                  {PLACES.map((o) => <button key={o.value} type="button" className="lx-chip" aria-pressed={f.place === o.value} onClick={() => setF((x) => ({ ...x, place: o.value }))}>{o.value === 'all' ? 'All' : PLACE_WORD[o.value]}</button>)}
+                </div>
+                <select aria-label="Length" value={f.length} onChange={set('length')}>{LENGTHS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                <select aria-label="Order" value={f.sort} onChange={set('sort')}>{SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              </div>
+              <p className="lx-count" aria-live="polite" data-testid="surah-count">
+                <span>{shown.length} of {index.surahs.length} Surahs</span>
+                {filtering && <button type="button" className="link-btn" onClick={() => setF({ q: '', place: 'all', length: 'all', sort: 'mushaf' })}>Clear</button>}
+              </p>
+              {shown.length === 0 && <p className="muted">No Surah matches.</p>}
+              <ul className="rd-rows">
+                {shown.map((s) => (
+                  <li key={s.id}>
+                    <button type="button" className="rd-row" onClick={() => onGo(s.startPage, `${s.id}:1`)} data-surah={s.id}>
+                      <span className="rd-num">{s.id}</span>
+                      <span className="rd-main"><strong>{s.nameSimple}</strong><small>{[s.translatedName, PLACE_WORD[s.revelationPlace], `${s.versesCount} verses`].filter(Boolean).join(' · ')}</small></span>
+                      <span className="rd-side"><span lang="ar" dir="rtl" className="rd-ar">{s.nameArabic}</span><small>p. {s.startPage}</small></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {tab === 'juz' && (
+            <div className="rd-tiles" role="group" aria-label="Juz">
+              {index.juzs.map((j) => (
+                <button key={j.juz} type="button" className="rd-tile" aria-label={`Juz ${j.juz}, page ${j.startPage}`} onClick={() => onGo(j.startPage, `${j.surah}:${j.verse}`)}>
+                  <strong>{j.juz}</strong><small>p. {j.startPage}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === 'hizb' && (
+            <div className="rd-tiles" role="group" aria-label="Hizb">
+              {index.hizbs.map((h) => (
+                <button key={h.hizb} type="button" className="rd-tile" aria-label={`Hizb ${h.hizb}, page ${h.startPage}`} onClick={() => onGo(h.startPage, `${h.surah}:${h.verse}`)}>
+                  <strong>{h.hizb}</strong><small>p. {h.startPage}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === 'page' && (
+            <form className="rd-pageform" onSubmit={(e) => { e.preventDefault(); if (n) onGo(n) }}>
+              <label htmlFor="rd-page">Page of the Madinah Mushaf (1 to 604)</label>
+              <div>
+                <input id="rd-page" ref={searchRef} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={n === null} />
+                <button type="submit" className="btn btn-primary" disabled={n === null}>Go</button>
+              </div>
+              {n === null && <p className="muted" role="alert">Enter a page number from 1 to 604.</p>}
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- list view: the same page, verse by verse
+function VerseList({ data, byId, selected, onSelect }) {
+  let prevSurah = null
+  return (
+    <section className="rd-list" data-testid="verse-list" aria-label={`Page ${data.page}, verse by verse`}>
+      {data.verses.map((v) => {
+        const head = v.surah !== prevSurah && v.verse === 1 ? byId(v.surah) : null
+        prevSurah = v.surah
+        return (
+          <div key={v.verseKey}>
+            {head && <div className="rd-list-surah" lang="ar">{head.nameArabic}</div>}
+            <button type="button" className={`rd-verse ${v.verseKey === selected ? 'rd-verse-on' : ''}`} data-verse={v.verseKey}
+              aria-current={v.verseKey === selected ? 'true' : undefined} onClick={() => onSelect(v.verseKey)}>
+              <span className="rd-verse-ref">{v.verseKey}</span>
+              <span lang="ar" dir="rtl" translate="no" className="rd-verse-text">{v.text} <span className="rd-end">﴿{arabicNumber(v.verse)}﴾</span></span>
+            </button>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------- the reader
+function ReaderPage({ page, index }) {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const settings = usePrefs()
+  const order = useMemo(() => createOrder(index.surahs), [index])
+  const byId = useCallback((id) => index.surahs[id - 1] || null, [index])
+  const [nav, setNav] = useState(false)
+  const [range, setRange] = useState(() => {
+    const a = order.parse(params.get('v')), b = order.parse(params.get('end'))
+    return a && b && order.compare(a.key, b.key) <= 0 ? { from: a.key, to: b.key } : null
+  })
+  const rootRef = useRef(null)
+
+  const pageData = useAsync(() => api.readerPage(page), [page])
+  const data = pageData.data // while the next page loads the current one stays on screen, so turning pages does not flash
+  const busy = pageData.status === 'loading'
+  const ready = data && data.page === page ? data : null
+  const keys = useMemo(() => (data ? data.verses.map((v) => v.verseKey) : []), [data])
+  const asked = order.parse(params.get('v'))?.key
+  const selected = asked && keys.includes(asked) ? asked : keys[0]
+  const sel = data?.verses.find((v) => v.verseKey === selected)
+  const lines = useMemo(() => (data ? typesetPage(data.page, data.verses, byId) : []), [data, byId])
+  const mushafData = useMemo(() => (data ? { page: data.page, fontPage: data.page, juz: data.juz, lines, verses: data.verses } : null), [data, lines])
+  const view = settings.readerView
+  const width = READER_WIDTHS.includes(settings.readerWidth) ? settings.readerWidth : 'comfortable'
+
+  // remember where the reader is (only once that page has really loaded)
+  useEffect(() => {
+    if (!ready || !sel) return
+    prefs.setLastPosition({ surah: sel.surah, surahName: byId(sel.surah)?.nameSimple, verse: sel.verse, page: ready.page })
+  }, [ready, sel, byId])
+
+  // keep the verse being read in view
+  useEffect(() => {
+    if (!ready) return
+    const el = rootRef.current?.querySelector('.qw-on, .rd-verse-on')
+    if (el?.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [ready, selected, view])
+
+  // get the next page ready
+  useEffect(() => { if (page < 604) api.readerPage(page + 1).catch(() => {}) }, [page])
+
+  const goPage = useCallback((n, key) => { setNav(false); navigate(pageLink(n, key)); window.scrollTo?.(0, 0) }, [navigate])
+  const select = useCallback((key) => setParams({ v: key }, { replace: true }), [setParams])
+  const jump = useCallback((key, hintPage) => {
+    if (!key) return
+    if (keys.includes(key)) { select(key); return }
+    if (hintPage) { goPage(hintPage, key); return }
+    const { surah, verse } = order.parse(key)
+    api.readerLocate(surah, verse).then((r) => goPage(r.page, key), () => {})
+  }, [keys, select, goPage, order])
+
+  // audio
+  const surahs = useMemo(() => (data ? surahsOnPage(data.verses) : []), [data])
+  const r = useReciterAudio(surahs)
+  const url = selected ? r.urlByKey.get(selected) || null : null
+  const prevKey = selected ? order.step(selected, -1) : null
+  const nextKey = selected ? order.step(selected, 1) : null
+  const looping = Boolean(range?.from && range?.to)
+  const onNext = () => jump(looping && selected === range.to ? range.from : nextKey, page + 1)
+  const onPrev = () => jump(looping && selected === range.from ? range.to : prevKey, page - 1)
+  const audioLoading = r.reciters.status === 'loading' || r.audio.status === 'loading'
+  let audioProblem = null
+  if (r.reciters.status === 'error') audioProblem = <AsyncMessage status="error" error={r.reciters.error} onRetry={r.reciters.retry} />
+  else if (r.audio.status === 'error') audioProblem = <AsyncMessage status="error" error={r.audio.error} onRetry={r.audio.retry} />
+  let disabledReason = null
+  if (audioLoading) disabledReason = 'Loading recitation…'
+  else if (!audioProblem && selected && !url) disabledReason = 'No audio is available for this verse.'
+  const muallimGone = r.list?.featured?.find((f) => f.key === 'minshawi-muallim' && !f.available)
+  const setEdge = (edge) => {
+    if (!selected) return
+    // a range is two ends; until both are set nothing loops. Setting an end that crosses the other one drops the other.
+    setRange((cur) => {
+      const next = { from: cur?.from ?? null, to: cur?.to ?? null, [edge]: selected }
+      const other = edge === 'from' ? 'to' : 'from'
+      if (next[other] && (edge === 'from' ? order.compare(next.from, next.to) > 0 : order.compare(next.from, next.to) > 0)) next[other] = null
+      return next
+    })
+  }
+
+  if (pageData.status === 'error' && !data) return <AsyncMessage status="error" error={pageData.error} onRetry={pageData.retry} />
+  if (!data) return <AsyncMessage status="loading" loadingText="Opening the page…" />
+
+  const verseName = sel ? `${byId(sel.surah)?.nameSimple || `Surah ${sel.surah}`} · verse ${sel.verse}` : ''
+  return (
+    <div className="rd" ref={rootRef} data-width={width} data-testid="reader">
+      <div className="rd-bar">
+        <button type="button" className="rd-where" onClick={() => setNav(true)} aria-haspopup="dialog" data-testid="rd-where">
+          <span className="rd-where-title">{sel ? byId(sel.surah)?.nameSimple : ''}<span lang="ar" dir="rtl">{sel ? byId(sel.surah)?.nameArabic : ''}</span></span>
+          <span className="rd-where-meta" data-testid="rd-position">
+            <span>Juz {sel?.juz ?? data.juz}</span><span>Hizb {sel?.hizb ?? data.hizb}</span><span>Page {data.page}</span><span>Ayah {sel ? `${sel.surah}:${sel.verse}` : ''}</span>
+          </span>
+          <span className="rd-where-go" aria-hidden="true">Go to &#9662;</span>
+        </button>
+        <div className="rd-tools">
+          <div className="rd-seg" role="group" aria-label="Reading view">
+            <button type="button" aria-pressed={view === 'mushaf'} onClick={() => prefs.set({ readerView: 'mushaf' })}>Mushaf</button>
+            <button type="button" aria-pressed={view === 'list'} onClick={() => prefs.set({ readerView: 'list' })}>List</button>
+          </div>
+          <div className="rd-seg" role="group" aria-label="Page size">
+            <button type="button" aria-label="Smaller page" disabled={width === 'compact'} onClick={() => prefs.set({ readerWidth: READER_WIDTHS[READER_WIDTHS.indexOf(width) - 1] })}>A&minus;</button>
+            <button type="button" aria-label="Larger page" disabled={width === 'large'} onClick={() => prefs.set({ readerWidth: READER_WIDTHS[READER_WIDTHS.indexOf(width) + 1] })}>A+</button>
+          </div>
+        </div>
+      </div>
+
+      <div className={`rd-stage ${busy ? 'rd-busy' : ''}`} aria-busy={busy}>
+        {view === 'mushaf'
+          ? <MushafPage data={mushafData} mode="text" selectedKey={selected} onSelect={select} byId={byId} />
+          : <VerseList data={data} byId={byId} selected={selected} onSelect={select} />}
+        <nav className="rd-turn" aria-label="Pages">
+          <button type="button" className="btn btn-secondary" disabled={page <= 1} onClick={() => goPage(page - 1)} aria-label="Previous page">&lsaquo; Previous page</button>
+          <span className="rd-turn-n">{page} / 604</span>
+          <button type="button" className="btn btn-secondary" disabled={page >= 604} onClick={() => goPage(page + 1)} aria-label="Next page">Next page &rsaquo;</button>
+        </nav>
+        {pageData.status === 'error' && <AsyncMessage status="error" error={pageData.error} onRetry={pageData.retry} />}
+        <p className="muted small-print rd-note">Page boundaries follow the Madinah Mushaf. Lines are set by Riwaq and may break differently from the printed copy.</p>
+      </div>
+
+      <details className="rd-options" data-testid="rd-options">
+        <summary>Reciter &amp; repeat range</summary>
+        <div className="rd-options-body">
+          {r.usingFallback && <p className="status-note" role="note">Your saved reciter isn&rsquo;t available, so {r.reciter.name} is used instead.</p>}
+          {audioProblem}
+          <div className="rd-audio-top">
+            {r.list && r.list.length > 0 && (
+              <div className="field rd-reciter">
+                <label htmlFor="rd-reciter">Reciter</label>
+                <select id="rd-reciter" value={r.reciter?.id ?? ''} onChange={(e) => { r.setSwitched(false); prefs.set({ reciterId: Number(e.target.value) }) }}>
+                  {r.list.map((x) => <option key={x.id} value={x.id}>{x.name}{x.style ? ` (${x.style})` : ''}</option>)}
+                  {muallimGone && <option value="" disabled>{muallimGone.name}: not yet available</option>}
+                </select>
+              </div>
+            )}
+            <div className="rd-range" data-testid="range">
+              {range ? (
+                <>
+                  <span className="rd-range-on">{looping ? <>Repeating {range.from} &rarr; {range.to}</> : <>{range.from ? `Start ${range.from}` : `End ${range.to}`}: now choose the {range.from ? 'end' : 'start'}</>}</span>
+                  <button type="button" className="link-btn" onClick={() => setRange(null)}>Clear</button>
+                </>
+              ) : <span className="muted small-print">Repeat a range of verses:</span>}
+              <button type="button" className="lx-chip" onClick={() => setEdge('from')} disabled={!selected}>Start here</button>
+              <button type="button" className="lx-chip" onClick={() => setEdge('to')} disabled={!selected}>End here</button>
+            </div>
+          </div>
+          {r.reciter?.kind === 'muallim' && <p className="muted small-print">{r.reciter.description}</p>}
+          {muallimGone && <p className="muted small-print" data-testid="muallim-unavailable">{muallimGone.name} is not available yet: the audio service this site uses does not provide this recording at the moment.</p>}
+          <Attribution reciterName={r.reciter?.name} />
+        </div>
+      </details>
+
+      <div className="rd-dock">
+        <Player
+          url={url}
+          verseLabel={verseName}
+          hasPrev={looping || prevKey !== null}
+          hasNext={looping || nextKey !== null}
+          onPrev={onPrev}
+          onNext={onNext}
+          repeat={settings.repeat}
+          autoAdvance={settings.autoAdvance || looping}
+          onSettings={prefs.set}
+          disabledReason={disabledReason}
+        />
+      </div>
+
+      {nav && <Navigator index={index} page={page} onGo={goPage} onClose={() => setNav(false)} />}
+    </div>
+  )
+}
+
+function useIndex() { return useAsync(() => api.readerIndex(), []) }
+
+// /listen/page/:n
+export default function Reader() {
+  const { n } = useParams()
+  const index = useIndex()
+  if (!/^\d{1,3}$/.test(n || '') || Number(n) < 1 || Number(n) > 604) return <NotFound />
+  if (index.status !== 'success') return <AsyncMessage status={index.status} error={index.error} onRetry={index.retry} loadingText="Opening the Mushaf…" />
+  return <ReaderPage page={Number(n)} index={index.data} />
+}
+
+// /listen: back to where the learner was, or the first page
+export function ReaderEntry() {
+  const { lastPosition } = usePrefs()
+  const [target, setTarget] = useState(lastPosition?.page ? pageLink(lastPosition.page, `${lastPosition.surah}:${lastPosition.verse}`) : null)
+  useEffect(() => {
+    if (target) return
+    if (!lastPosition) { setTarget('/listen/page/1'); return }
+    api.readerLocate(lastPosition.surah, lastPosition.verse).then((r) => setTarget(pageLink(r.page, `${lastPosition.surah}:${lastPosition.verse}`)), () => setTarget('/listen/page/1'))
+  }, [target, lastPosition])
+  return target ? <Navigate to={target} replace /> : <AsyncMessage status="loading" loadingText="Opening the Mushaf…" />
+}
+
+// Older links: /listen/:surah, ?v=, ?from=&to=  ->  the page that holds that verse
+export function LegacyListen() {
+  const { surah } = useParams()
+  const [params] = useSearchParams()
+  const [target, setTarget] = useState(null)
+  const s = Number(surah)
+  const v = Number(params.get('from') || params.get('v') || 1)
+  const to = Number(params.get('to'))
+  useEffect(() => {
+    if (!Number.isInteger(s) || !Number.isInteger(v)) { setTarget(false); return }
+    api.readerLocate(s, v).then((r) => setTarget(`${pageLink(r.page, `${s}:${v}`)}${Number.isInteger(to) && to >= v ? `&end=${s}:${to}` : ''}`), () => setTarget(false))
+  }, [s, v, to])
+  if (target === false) return <NotFound />
+  return target ? <Navigate to={target} replace /> : <AsyncMessage status="loading" loadingText="Opening the Mushaf…" />
+}

@@ -9,7 +9,7 @@ import Tahfidh from './pages/Tahfidh.jsx'
 import Murajaah from './pages/Murajaah.jsx'
 import Milestone from './pages/Milestone.jsx'
 import { Lesson, FoundationHub } from './pages/Foundation.jsx'
-import Listen from './pages/Listen.jsx'
+import Reader, { ReaderEntry, LegacyListen } from './pages/Reader.jsx'
 import Recite from './pages/Recite.jsx'
 import Settings from './pages/Settings.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -35,8 +35,9 @@ export default function App() {
             <Route path="murajaah" element={guard(<Murajaah />)} />
             <Route path="murajaah/revise/:id" element={guard(<Murajaah />)} />
             <Route path="milestones/:id" element={guard(<Milestone />)} />
-            <Route path="listen" element={<Listen />} />
-            <Route path="listen/:surah" element={<Listen />} />
+            <Route path="listen" element={<ReaderEntry />} />
+            <Route path="listen/page/:n" element={<Reader />} />
+            <Route path="listen/:surah" element={<LegacyListen />} />
             <Route path="recite" element={<Recite />} />
             <Route path="settings" element={guard(<Settings />)} />
             <Route path="*" element={<NotFound />} />
