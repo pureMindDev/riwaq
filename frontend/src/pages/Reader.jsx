@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AsyncMessage from '../components/AsyncMessage.jsx'
 import Attribution from '../components/Attribution.jsx'
@@ -16,18 +16,24 @@ import { arabicNumber, surahsOnPage } from '../lib/mushaf.js'
 import { LENGTHS, PLACES, SORTS, filterSurahs } from '../lib/surahFilter.js'
 
 const PLACE_WORD = { makkah: 'Makki', madinah: 'Madani' }
-const TABS = [['surah', 'Surah'], ['juz', 'Juz'], ['hizb', 'Hizb'], ['page', 'Page']]
+const TABS = [['surah', 'Surah'], ['juz', 'Juz'], ['hizb', 'Hizb'], ['page', 'Page'], ['ayah', 'Ayah']]
 const pageLink = (n, key) => `/listen/page/${n}${key ? `?v=${key}` : ''}`
 
 // ---------------------------------------------------------------- navigator (Surah / Juz / Hizb / Page)
-function Navigator({ index, page, onGo, onClose }) {
+function Navigator({ index, page, here, onGo, onJump, onClose }) {
   const [tab, setTab] = useState('surah')
+  const [ay, setAy] = useState({ surah: here?.surah || 1, verse: String(here?.verse || 1) })
+  const aySurah = index.surahs[ay.surah - 1]
+  const ayVerse = /^\d{1,3}$/.test(ay.verse.trim()) && Number(ay.verse) >= 1 && Number(ay.verse) <= aySurah.versesCount ? Number(ay.verse) : null
   const [f, setF] = useState({ q: '', place: 'all', length: 'all', sort: 'mushaf' })
   const [text, setText] = useState(String(page))
   const searchRef = useRef(null)
   const shown = useMemo(() => filterSurahs(index.surahs, f), [index, f])
   const n = /^\d{1,3}$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 604 ? Number(text) : null
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  // typing "2:255" in the search box offers that verse
+  const m = /^\s*(\d{1,3})\s*[:.]\s*(\d{1,3})\s*$/.exec(f.q)
+  const typed = m && Number(m[1]) >= 1 && Number(m[1]) <= 114 && Number(m[2]) >= 1 && Number(m[2]) <= index.surahs[Number(m[1]) - 1].versesCount ? `${Number(m[1])}:${Number(m[2])}` : null
   const filtering = f.q.trim() !== '' || f.place !== 'all' || f.length !== 'all' || f.sort !== 'mushaf'
 
   useEffect(() => { searchRef.current?.focus() }, [])
@@ -60,6 +66,7 @@ function Navigator({ index, page, onGo, onClose }) {
                 <select aria-label="Length" value={f.length} onChange={set('length')}>{LENGTHS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
                 <select aria-label="Order" value={f.sort} onChange={set('sort')}>{SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
               </div>
+              {typed && <button type="button" className="btn btn-primary rd-typed" onClick={() => onJump(typed)} data-testid="rd-typed">Go to ayah {typed}</button>}
               <p className="lx-count" aria-live="polite" data-testid="surah-count">
                 <span>{shown.length} of {index.surahs.length} Surahs</span>
                 {filtering && <button type="button" className="link-btn" onClick={() => setF({ q: '', place: 'all', length: 'all', sort: 'mushaf' })}>Clear</button>}
@@ -68,7 +75,7 @@ function Navigator({ index, page, onGo, onClose }) {
               <ul className="rd-rows">
                 {shown.map((s) => (
                   <li key={s.id}>
-                    <button type="button" className="rd-row" onClick={() => onGo(s.startPage, `${s.id}:1`)} data-surah={s.id}>
+                    <button type="button" className="rd-row" aria-current={here?.surah === s.id ? 'true' : undefined} onClick={() => onGo(s.startPage, `${s.id}:1`)} data-surah={s.id}>
                       <span className="rd-num">{s.id}</span>
                       <span className="rd-main"><strong>{s.nameSimple}</strong><small>{[s.translatedName, PLACE_WORD[s.revelationPlace], `${s.versesCount} verses`].filter(Boolean).join(' · ')}</small></span>
                       <span className="rd-side"><span lang="ar" dir="rtl" className="rd-ar">{s.nameArabic}</span><small>p. {s.startPage}</small></span>
@@ -81,7 +88,7 @@ function Navigator({ index, page, onGo, onClose }) {
           {tab === 'juz' && (
             <div className="rd-tiles" role="group" aria-label="Juz">
               {index.juzs.map((j) => (
-                <button key={j.juz} type="button" className="rd-tile" aria-label={`Juz ${j.juz}, page ${j.startPage}`} onClick={() => onGo(j.startPage, `${j.surah}:${j.verse}`)}>
+                <button key={j.juz} type="button" className="rd-tile" aria-current={here?.juz === j.juz ? 'true' : undefined} aria-label={`Juz ${j.juz}, page ${j.startPage}`} onClick={() => onGo(j.startPage, `${j.surah}:${j.verse}`)}>
                   <strong>{j.juz}</strong><small>p. {j.startPage}</small>
                 </button>
               ))}
@@ -90,11 +97,25 @@ function Navigator({ index, page, onGo, onClose }) {
           {tab === 'hizb' && (
             <div className="rd-tiles" role="group" aria-label="Hizb">
               {index.hizbs.map((h) => (
-                <button key={h.hizb} type="button" className="rd-tile" aria-label={`Hizb ${h.hizb}, page ${h.startPage}`} onClick={() => onGo(h.startPage, `${h.surah}:${h.verse}`)}>
+                <button key={h.hizb} type="button" className="rd-tile" aria-current={here?.hizb === h.hizb ? 'true' : undefined} aria-label={`Hizb ${h.hizb}, page ${h.startPage}`} onClick={() => onGo(h.startPage, `${h.surah}:${h.verse}`)}>
                   <strong>{h.hizb}</strong><small>p. {h.startPage}</small>
                 </button>
               ))}
             </div>
+          )}
+          {tab === 'ayah' && (
+            <form className="rd-pageform" onSubmit={(e) => { e.preventDefault(); if (ayVerse) onJump(`${ay.surah}:${ayVerse}`) }}>
+              <label htmlFor="rd-ay-surah">Surah</label>
+              <select id="rd-ay-surah" value={ay.surah} onChange={(e) => setAy({ surah: Number(e.target.value), verse: '1' })}>
+                {index.surahs.map((s) => <option key={s.id} value={s.id}>{s.id}. {s.nameSimple} ({s.versesCount} verses)</option>)}
+              </select>
+              <label htmlFor="rd-ay-verse">Ayah (1 to {aySurah.versesCount})</label>
+              <div>
+                <input id="rd-ay-verse" inputMode="numeric" value={ay.verse} onChange={(e) => setAy((x) => ({ ...x, verse: e.target.value }))} aria-invalid={ayVerse === null} />
+                <button type="submit" className="btn btn-primary" disabled={ayVerse === null}>Go</button>
+              </div>
+              {ayVerse === null && <p className="muted" role="alert">{aySurah.nameSimple} has {aySurah.versesCount} verses.</p>}
+            </form>
           )}
           {tab === 'page' && (
             <form className="rd-pageform" onSubmit={(e) => { e.preventDefault(); if (n) onGo(n) }}>
@@ -148,8 +169,33 @@ function ReaderPage({ page, index }) {
     return a && b && order.compare(a.key, b.key) <= 0 ? { from: a.key, to: b.key } : null
   })
   const rootRef = useRef(null)
+  const scrollRef = useRef(null)
+  const [fitH, setFitH] = useState(null)
 
   const pageData = useAsync(() => api.readerPage(page), [page])
+  // The page area gets exactly the height that is left between the top bar and the player, and scrolls inside it, so the player
+  // can never sit on top of verses. On a very short window the page scrolls normally and the player follows it.
+  const shown = Boolean(pageData.data)
+  useLayoutEffect(() => {
+    const el = rootRef.current
+    if (!el) return undefined
+    const measure = () => {
+      const nav = document.querySelector('.nav-bottom')
+      const navH = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0
+      const top = el.getBoundingClientRect().top + window.scrollY
+      const h = Math.floor(window.innerHeight - top - navH - 10)
+      setFitH(h >= 380 ? h : null)
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [shown])
+  useEffect(() => {
+    if (!fitH) return undefined
+    document.body.classList.add('rd-lock')
+    return () => document.body.classList.remove('rd-lock')
+  }, [fitH])
+
   const data = pageData.data // while the next page loads the current one stays on screen, so turning pages does not flash
   const busy = pageData.status === 'loading'
   const ready = data && data.page === page ? data : null
@@ -157,10 +203,13 @@ function ReaderPage({ page, index }) {
   const asked = order.parse(params.get('v'))?.key
   const selected = asked && keys.includes(asked) ? asked : keys[0]
   const sel = data?.verses.find((v) => v.verseKey === selected)
-  const lines = useMemo(() => (data ? typesetPage(data.page, data.verses, byId) : []), [data, byId])
-  const mushafData = useMemo(() => (data ? { page: data.page, fontPage: data.page, juz: data.juz, lines, verses: data.verses } : null), [data, lines])
+  const printed = Boolean(data?.rows)
+  const lines = useMemo(() => (data && !data.rows ? typesetPage(data.page, data.verses, byId) : []), [data, byId])
+  const mushafData = useMemo(() => (data ? { page: data.page, fontPage: data.page, juz: data.juz, lines, rows: data.rows, verses: data.verses } : null), [data, lines])
   const view = settings.readerView
   const width = READER_WIDTHS.includes(settings.readerWidth) ? settings.readerWidth : 'comfortable'
+  const narrow = useNarrow()
+  const dock = (settings.readerDock ?? (narrow ? 'mini' : 'open')) === 'mini' ? 'mini' : 'open'
 
   // remember where the reader is (only once that page has really loaded)
   useEffect(() => {
@@ -178,7 +227,7 @@ function ReaderPage({ page, index }) {
   // get the next page ready
   useEffect(() => { if (page < 604) api.readerPage(page + 1).catch(() => {}) }, [page])
 
-  const goPage = useCallback((n, key) => { setNav(false); navigate(pageLink(n, key)); window.scrollTo?.(0, 0) }, [navigate])
+  const goPage = useCallback((n, key) => { setNav(false); navigate(pageLink(n, key)); scrollRef.current?.scrollTo?.(0, 0); window.scrollTo?.(0, 0) }, [navigate])
   const select = useCallback((key) => setParams({ v: key }, { replace: true }), [setParams])
   const jump = useCallback((key, hintPage) => {
     if (!key) return
@@ -219,9 +268,21 @@ function ReaderPage({ page, index }) {
   if (pageData.status === 'error' && !data) return <AsyncMessage status="error" error={pageData.error} onRetry={pageData.retry} />
   if (!data) return <AsyncMessage status="loading" loadingText="Opening the page…" />
 
+  const tools = (
+    <div className="rd-tools">
+      <div className="rd-seg" role="group" aria-label="Reading view">
+        <button type="button" aria-pressed={view === 'mushaf'} onClick={() => prefs.set({ readerView: 'mushaf' })}>Mushaf</button>
+        <button type="button" aria-pressed={view === 'list'} onClick={() => prefs.set({ readerView: 'list' })}>List</button>
+      </div>
+      <div className="rd-seg" role="group" aria-label="Page size">
+        <button type="button" aria-label="Smaller page" disabled={width === 'compact'} onClick={() => prefs.set({ readerWidth: READER_WIDTHS[READER_WIDTHS.indexOf(width) - 1] })}>A&minus;</button>
+        <button type="button" aria-label="Larger page" disabled={width === 'large'} onClick={() => prefs.set({ readerWidth: READER_WIDTHS[READER_WIDTHS.indexOf(width) + 1] })}>A+</button>
+      </div>
+    </div>
+  )
   const verseName = sel ? `${byId(sel.surah)?.nameSimple || `Surah ${sel.surah}`} · verse ${sel.verse}` : ''
   return (
-    <div className="rd" ref={rootRef} data-width={width} data-testid="reader">
+    <div className="rd" ref={rootRef} data-width={width} data-fit={fitH ? '1' : undefined} style={fitH ? { height: `${fitH}px` } : undefined} data-testid="reader">
       <div className="rd-bar">
         <button type="button" className="rd-where" onClick={() => setNav(true)} aria-haspopup="dialog" data-testid="rd-where">
           <span className="rd-where-title">{sel ? byId(sel.surah)?.nameSimple : ''}<span lang="ar" dir="rtl">{sel ? byId(sel.surah)?.nameArabic : ''}</span></span>
@@ -230,18 +291,11 @@ function ReaderPage({ page, index }) {
           </span>
           <span className="rd-where-go" aria-hidden="true">Go to &#9662;</span>
         </button>
-        <div className="rd-tools">
-          <div className="rd-seg" role="group" aria-label="Reading view">
-            <button type="button" aria-pressed={view === 'mushaf'} onClick={() => prefs.set({ readerView: 'mushaf' })}>Mushaf</button>
-            <button type="button" aria-pressed={view === 'list'} onClick={() => prefs.set({ readerView: 'list' })}>List</button>
-          </div>
-          <div className="rd-seg" role="group" aria-label="Page size">
-            <button type="button" aria-label="Smaller page" disabled={width === 'compact'} onClick={() => prefs.set({ readerWidth: READER_WIDTHS[READER_WIDTHS.indexOf(width) - 1] })}>A&minus;</button>
-            <button type="button" aria-label="Larger page" disabled={width === 'large'} onClick={() => prefs.set({ readerWidth: READER_WIDTHS[READER_WIDTHS.indexOf(width) + 1] })}>A+</button>
-          </div>
-        </div>
+        {!narrow && tools}
       </div>
 
+      <div className="rd-scroll" ref={scrollRef} data-testid="rd-scroll">
+        {narrow && tools}
       <div className={`rd-stage ${busy ? 'rd-busy' : ''}`} aria-busy={busy}>
         {view === 'mushaf'
           ? <MushafPage data={mushafData} mode="text" selectedKey={selected} onSelect={select} byId={byId} />
@@ -252,7 +306,7 @@ function ReaderPage({ page, index }) {
           <button type="button" className="btn btn-secondary" disabled={page >= 604} onClick={() => goPage(page + 1)} aria-label="Next page">Next page &rsaquo;</button>
         </nav>
         {pageData.status === 'error' && <AsyncMessage status="error" error={pageData.error} onRetry={pageData.retry} />}
-        <p className="muted small-print rd-note">Page boundaries follow the Madinah Mushaf. Lines are set by Riwaq and may break differently from the printed copy.</p>
+        <p className="muted small-print rd-note">{printed ? 'Pages and line breaks follow the printed Madinah Mushaf (1405H print). The letter shapes are a screen font, so line widths look a little different.' : 'Page boundaries follow the Madinah Mushaf. Lines are set by Riwaq and may break differently from the printed copy.'}</p>
       </div>
 
       <details className="rd-options" data-testid="rd-options">
@@ -284,10 +338,16 @@ function ReaderPage({ page, index }) {
           {r.reciter?.kind === 'muallim' && <p className="muted small-print">{r.reciter.description}</p>}
           {muallimGone && <p className="muted small-print" data-testid="muallim-unavailable">{muallimGone.name} is not available yet: the audio service this site uses does not provide this recording at the moment.</p>}
           <Attribution reciterName={r.reciter?.name} />
+          <p className="muted small-print">Text: Uthmani (Hafs) from quran-transcript (MIT). Page, Juz and Hizb starts: quran-meta (MIT). Printed line breaks: quran-madina-html, 1405H print (Waqf General Public License 2.0). Font: Amiri Quran (OFL).</p>
         </div>
       </details>
 
-      <div className="rd-dock">
+      </div>
+
+      <div className={`rd-dock ${dock === 'mini' ? 'rd-dock-mini' : ''}`} data-testid="rd-dock">
+        <button type="button" className="rd-dock-toggle" aria-expanded={dock !== 'mini'} onClick={() => prefs.set({ readerDock: dock === 'mini' ? 'open' : 'mini' })}>
+          {dock === 'mini' ? 'Show player details' : 'Hide player details'}
+        </button>
         <Player
           url={url}
           verseLabel={verseName}
@@ -302,9 +362,22 @@ function ReaderPage({ page, index }) {
         />
       </div>
 
-      {nav && <Navigator index={index} page={page} onGo={goPage} onClose={() => setNav(false)} />}
+      {nav && <Navigator index={index} page={page} here={sel ? { surah: sel.surah, verse: sel.verse, juz: sel.juz, hizb: sel.hizb } : null} onGo={goPage} onJump={(key) => { setNav(false); jump(key) }} onClose={() => setNav(false)} />}
     </div>
   )
+}
+
+function useNarrow() {
+  const q = '(max-width: 700px)'
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.(q).matches))
+  useEffect(() => {
+    const m = window.matchMedia?.(q)
+    if (!m) return undefined
+    const on = () => setNarrow(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return narrow
 }
 
 function useIndex() { return useAsync(() => api.readerIndex(), []) }

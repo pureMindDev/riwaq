@@ -51,3 +51,13 @@ export function firstWordFlags(items) {
   }
   return flags
 }
+
+// The printed page as the server sends it (rows in print order) -> what is drawn. Headings and Bismillah lines sit exactly
+// where the print puts them (a Surah heading can be the last row of the page before its first verse).
+export function itemsFromRows(rows, byId = () => null) {
+  return rows.map((r) => {
+    if (r.kind === 'surah') { const c = byId(r.surah); return { kind: 'surah', surah: r.surah, name: c?.nameArabic || `سورة ${r.surah}`, nameSimple: c?.nameSimple || `Surah ${r.surah}` } }
+    if (r.kind === 'bismillah') return { kind: 'bismillah' }
+    return { kind: 'line', line: r.line, words: r.words, center: Boolean(r.center) }
+  })
+}

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useChapters } from '../context/Chapters.jsx'
-import { BISMILLAH, arabicNumber, buildPageItems, fontName, firstWordFlags, surahsOnPage } from '../lib/mushaf.js'
+import { BISMILLAH, arabicNumber, buildPageItems, itemsFromRows, fontName, firstWordFlags, surahsOnPage } from '../lib/mushaf.js'
 
 // One real Mushaf page: the provider's lines, drawn with that page's own font (mode "glyph") or, if the font could not be loaded,
 // with the plain Arabic text of the same words in the same lines (mode "text"). The text size is chosen so the widest line fills
@@ -8,7 +8,7 @@ import { BISMILLAH, arabicNumber, buildPageItems, fontName, firstWordFlags, sura
 export default function MushafPage({ data, mode, selectedKey, onSelect, byId: byIdProp }) {
   const ctx = useChapters()
   const ch = byIdProp ? { byId: byIdProp } : ctx
-  const items = useMemo(() => buildPageItems(data.lines, ch.byId), [data.lines, ch.byId])
+  const items = useMemo(() => (data.rows ? itemsFromRows(data.rows, ch.byId) : buildPageItems(data.lines, ch.byId)), [data.rows, data.lines, ch.byId])
   const flags = useMemo(() => firstWordFlags(items), [items])
   const bodyRef = useRef(null)
   const [size, setSize] = useState(null)

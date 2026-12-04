@@ -3,14 +3,16 @@
 //
 //   uthmani.json  - the Uthmani (Hafs) text of all 6,236 verses
 //   layout.json   - the verse each of the 604 pages, 30 Juz and 240 Hizb quarters begins with, and the Surah names
+//   lines.json    - where the printed Madinah Mushaf (1405H) breaks each page into lines, as counts of our own words
 //
 // Where the data came from and how it was checked: docs/READER.md.
 import { readFileSync } from 'node:fs'
 import { AppError } from '../utils/AppError.js'
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/mushaf/${name}`, import.meta.url), 'utf8'))
+const readOptional = (name) => { try { return read(name) } catch { return null } }
 
-export function createMushafData({ text = read('uthmani.json'), layout = read('layout.json') } = {}) {
+export function createMushafData({ text = read('uthmani.json'), layout = read('layout.json'), lines = readOptional('lines.json') } = {}) {
   // Every verse has a number 1..6236 in Mushaf order (its "ayah id"); everything else is a range over those numbers.
   const base = [0]
   for (const v of text) base.push(base[base.length - 1] + v.length)
@@ -41,6 +43,43 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
   if (juzStart.length !== 30 || juzStart[0] !== 1 || !sorted(juzStart)) throw new Error('reader data: the 30 Juz starts are not valid')
   if (rubStart.length !== 240 || rubStart[0] !== 1 || !sorted(rubStart)) throw new Error('reader data: the 240 Hizb quarter starts are not valid')
   if (layout.surahs.length !== 114 || layout.surahs.some((s, i) => s.id !== i + 1 || s.versesCount !== text[i].length)) throw new Error('reader data: the Surah list does not match the text')
+
+  // The printed lines are only used if they fit the text exactly: every page's counts must add up to the words and verse markers on it.
+  const wordsOf = (t) => t.split(' ').filter(Boolean)
+  const tokensOf = (n) => {
+    const first = pageStart[n - 1]
+    const last = n === 604 ? total : pageStart[n] - 1
+    const toks = []
+    for (let id = first; id <= last; id++) {
+      const [surah, verse] = keyOf(id)
+      wordsOf(text[surah - 1][verse - 1]).forEach((w, i) => toks.push({ verseKey: `${surah}:${verse}`, position: i + 1, type: 'word', text: w }))
+      toks.push({ verseKey: `${surah}:${verse}`, position: 0, type: 'end', text: '', last: verse === text[surah - 1].length })
+    }
+    return toks
+  }
+  const rowsFor = (n) => {
+    if (!lines) return null
+    const toks = tokensOf(n)
+    let at = 0
+    let line = 0
+    return lines.pages[n - 1].map((r) => {
+      if (typeof r === 'number') {
+        const words = toks.slice(at, at + r)
+        at += r
+        line += 1
+        const end = words.at(-1)
+        return { kind: 'line', line, words: words.map(({ verseKey, position, type, text: t }) => ({ verseKey, position, type, text: t })), center: end.type === 'end' && end.last }
+      }
+      return r === 'b' ? { kind: 'bismillah' } : { kind: 'surah', surah: Number(r.slice(1)) }
+    })
+  }
+  if (lines) {
+    if (!Array.isArray(lines.pages) || lines.pages.length !== 604) throw new Error('reader data: the printed lines do not cover 604 pages')
+    for (let n = 1; n <= 604; n++) {
+      const sum = lines.pages[n - 1].reduce((a, r) => a + (typeof r === 'number' ? r : 0), 0)
+      if (sum !== tokensOf(n).length) throw new Error(`reader data: the printed lines of page ${n} do not match its text`)
+    }
+  }
 
   const info = (id) => {
     const [surah, verse] = keyOf(id)
@@ -75,7 +114,8 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
         const v = info(id)
         verses.push({ verseKey: v.verseKey, surah: v.surah, verse: v.verse, juz: v.juz, hizb: v.hizb, quarter: v.quarter, text: text[v.surah - 1][v.verse - 1] })
       }
-      return { page: n, juz: verses[0].juz, hizb: verses[0].hizb, verses }
+      const rows = rowsFor(n)
+      return { page: n, juz: verses[0].juz, hizb: verses[0].hizb, verses, ...(rows ? { rows, linesSource: 'printed' } : {}) }
     },
 
     // Which page a verse is on (and its Juz and Hizb).

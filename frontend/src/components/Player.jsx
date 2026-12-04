@@ -13,6 +13,7 @@ export default function Player({ url, verseLabel, hasPrev, hasNext, onPrev, onNe
   // Load the new verse's audio whenever the URL changes.
   useEffect(() => {
     const a = audioRef.current
+    const wasPlaying = Boolean(a.getAttribute('src')) && !a.paused && !a.ended // choosing another verse while listening keeps listening
     playsDone.current = 0
     setFailed(false)
     if (!url) {
@@ -25,7 +26,7 @@ export default function Player({ url, verseLabel, hasPrev, hasNext, onPrev, onNe
     a.src = url
     a.load()
     setLoading(true)
-    if (autoplayRef.current) {
+    if (autoplayRef.current || wasPlaying) {
       autoplayRef.current = false
       a.play().catch(() => setPlaying(false))
     }

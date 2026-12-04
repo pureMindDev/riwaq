@@ -4,7 +4,7 @@
 export const PREFS_KEY = 'digital-tahfidh:prefs:v1'
 export const READER_VIEWS = ['mushaf', 'list']
 export const READER_WIDTHS = ['compact', 'comfortable', 'large']
-const defaults = () => ({ reciterId: null, repeat: 1, autoAdvance: true, lastPosition: null, readerView: 'mushaf', readerWidth: 'comfortable' })
+const defaults = () => ({ reciterId: null, repeat: 1, autoAdvance: true, lastPosition: null, readerView: 'mushaf', readerWidth: 'comfortable', readerDock: null })
 
 export function createPrefs(storage) {
   const listeners = new Set()
@@ -22,6 +22,7 @@ export function createPrefs(storage) {
           : null,
         readerView: READER_VIEWS.includes(data.readerView) ? data.readerView : 'mushaf',
         readerWidth: READER_WIDTHS.includes(data.readerWidth) ? data.readerWidth : 'comfortable',
+        readerDock: data.readerDock === 'mini' || data.readerDock === 'open' ? data.readerDock : null,
       }
     }
   } catch { state = defaults() } // unreadable preferences are not worth keeping

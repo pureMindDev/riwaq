@@ -40,3 +40,10 @@ test('only the first drawn word of each verse is the keyboard stop, even for a v
   const f = firstWordFlags(items)
   assert.deepEqual([f.get('1:0'), f.get('1:1'), f.get('1:2'), f.get('2:0')], [true, false, true, false])
 })
+
+test('itemsFromRows keeps the printed order, including a heading that ends the page', async () => {
+  const { itemsFromRows } = await import('./mushaf.js')
+  const items = itemsFromRows([{ kind: 'line', line: 1, words: [{ verseKey: '4:1', position: 1, type: 'word', text: 'x' }], center: false }, { kind: 'surah', surah: 4 }], (id) => ({ nameArabic: 'سورة النساء', nameSimple: 'An-Nisa' }))
+  assert.deepEqual(items.map((i) => i.kind), ['line', 'surah'])
+  assert.equal(items[1].nameSimple, 'An-Nisa')
+})

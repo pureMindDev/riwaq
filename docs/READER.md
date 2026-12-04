@@ -1,32 +1,38 @@
 # Reader (Listen & Practise)
 
-The reader shows the Qur'an one Madinah Mushaf page at a time (604 pages), with a verse-by-verse List view, Surah / Juz / Hizb / Page navigation and verse audio. Routes: `/listen` (resumes where the learner was), `/listen/page/:n?v=SURAH:VERSE`. Older links (`/listen/2?v=255`, `?from=&to=`) redirect to the page that holds the verse.
+The reader shows the Qur'an one Madinah Mushaf page at a time (604 pages), with a verse-by-verse List view, Surah / Juz / Hizb / Page / Ayah navigation and verse audio. Routes: `/listen` (resumes where the learner was), `/listen/page/:n?v=SURAH:VERSE`. Older links (`/listen/2?v=255`, `?from=&to=`) redirect to the page that holds the verse.
 
 ## Why the old page said the exact Mushaf page could not be loaded
-It depended on a live Quran Foundation line-layout API call for every page. The test (prelive) account serves only Surahs 1 and 2, so every other page failed and fell back to flowing text. The reader no longer depends on that call: the text, page, Juz and Hizb data are **bundled with the backend** and served by `/api/reader/*` with no provider and no account. Only the audio still comes from the audio providers.
+It depended on a live Quran Foundation line-layout call for every page. The test (prelive) account serves only Surahs 1 and 2, so every other page failed. The text, pages, Juz, Hizb and printed line breaks are now **bundled with the backend** (`/api/reader/*`, no provider, no account). Only audio still comes from the audio providers.
 
-## Where the data comes from
-| Data | Source | Licence |
+## Data and where it comes from
+| File | What | Source (licence) |
 |---|---|---|
-| Uthmani text (Hafs), 6,236 verses | `quran-transcript` (Python) export | MIT |
-| Page, Juz and Hizb-quarter starts (604 / 30 / 240) | `quran-meta@7.0.0`, Hafs, Madinah Mushaf | MIT |
-| Surah names and meanings | `quran-json` chapters | CC-BY-4.0 |
-| Font | Amiri Quran via `@fontsource/amiri-quran` | OFL-1.1 |
+| `backend/data/mushaf/uthmani.json` | Uthmani (Hafs) text, 6,236 verses | `quran-transcript` export (MIT) |
+| `layout.json` | start verse of each of 604 pages, 30 Juz, 240 quarters; Surah names | `quran-meta@7.0.0` (MIT); names from `quran-json` (CC-BY-4.0) |
+| `lines.json` | the printed line breaks of every page (counts of our own words per line, plus where headings and Bismillah sit) | `quran-madina-html@2.2.2`, database "Madina-1405H" (Waqf General Public License 2.0). Only the break positions are used; the words stay ours. |
+| Font | Amiri Quran (`@fontsource/amiri-quran`) | OFL-1.1 |
 
-Files: `backend/data/mushaf/uthmani.json`, `layout.json`. Regenerate with `backend/scripts/build-mushaf-data.mjs` (usage at the top of the script). `backend/services/mushafData.js` refuses to start on malformed data.
+Regenerate: `scripts/build-mushaf-data.mjs` (text and layout) and `scripts/build-mushaf-lines.mjs` (printed lines; stops with an error if any printed line does not end exactly on one of our word boundaries). The server refuses to start if the lines of any page do not add up to that page's words and verse markers.
 
-## What was checked
-- The text was compared with a second, independent text (`quran-json`): the letters were identical after normalising only hamza-carrier encodings and spacing; six verses differ in word spacing only.
-- Counts: 114 Surahs, 6,236 verses, 604 pages, 30 Juz, 240 quarters; every page starts on a verse boundary; verses are in Mushaf order.
-- Automated tests on real references (backend `mushaf-data.test.js`, browser test): Al-Kahf starts on page 293, Juz 30 on page 582, Hizb 60 on page 591, page 42 holds 2:255 and is Juz 3 / Hizb 5, page 604 ends at 114:6, page 1 is Al-Fatihah with 7 text lines plus a heading.
-- **Not checked against a printed Mushaf by a person.** Page numbers come from `quran-meta`; nobody has compared all 604 pages by eye. Have a qualified reader spot-check before relying on it.
+## What was verified (3 Dec 2026)
+Checked against a second, independent line-by-line copy of the Madinah layout (`zonetecde/mushaf-layout`, 604 pages; not bundled because it has no licence) with `scripts/verify-mushaf-oracle.mjs`:
+- **Page mapping: 604 of 604 pages contain exactly the same verses**, in the same order.
+- **Text: every verse has the same letters except one**: 11:13, where that copy spells ٱفْتَرَىٰهُ with a plain alef. Riwaq's spelling matches `quran-json` and both print databases, so Riwaq's text is kept. A qualified reader should confirm.
+- **Line structure: 601 of 604 pages are identical** (which rows are headings, Bismillah or text, and the letter count of every text line). On 3 pages (207, 586, 590) the two sources place the Surah heading row differently (at the bottom of the page in the print data; at the top, or missing, in the other copy). The printed 1405H data gives 15 rows on every page (8 on pages 1 and 2), so it is used; this is not confirmed by the second source.
+- Also in the automated tests: 604 pages each rebuild their own text exactly, 114 Surah headings, Al-Kahf on page 293, Juz 30 on 582, Hizb 60 on 591, 2:255 on page 42, 36:58 on page 444, page 604 ends at 114:6, An-Nisa's heading is the last row of page 76. A browser run rendered all 604 pages with the right number of lines, headings and words and no overflow or errors.
 
-## Honest limits
-- **Page boundaries are exact; line breaks are not the printed ones.** The bundled data has no printed line breaks, so Riwaq spreads each page's words over 15 lines (8 on page 1) as evenly as it can (`frontend/src/lib/typeset.js`). Words, order, diacritics and verse markers are never changed. Lines will not match a printed Mushaf line for line.
-- The optional exact-lines reader that uses the Quran Foundation page fonts (`components/MushafReader.jsx`, `/api/mushaf/pages/:n`) is kept but is not the main experience; it needs production API access.
-- Rendering was checked in headless Chromium only (bundled Amiri Quran). Not tested on real phones, Safari/iOS or with screen readers.
-- On a phone a full page is small (as in print). The A−/A+ control only applies to wider screens; use List view for large text.
-- The Mu'allim recording (Al-Minshawi) is still not available from any licensed source; the reciter list says so.
+## What this does not claim
+- **Not verified by a person against a printed copy.** Both sources are digital. Have a qualified reader spot-check pages before telling learners it is exact.
+- **Line breaks and page contents follow the 1405H print; the letter shapes do not.** The screen font does not stretch letters as the print does, so a justified line looks different (word spacing instead of stretched letters), and a line's width differs from print. Do not describe this as a facsimile or "exact replica"; "follows the printed page and line breaks" is accurate.
+- Centred lines are the last line of a Surah (a rule, not read from the print data). Sajdah signs (۩) are not drawn.
+- Tested in headless Chromium only (Amiri Quran). Not tested on real phones, Safari/iOS or with screen readers.
+- Because print lines are uneven in width, the text size is set by the widest line, so it is smaller than the earlier typeset version. A−/A+ widens the page; on phones the biggest setting zooms past the screen width and the page pans sideways. List view is the large-text option.
+- The Mu'allim recording (Al-Minshawi) is still not available from any licensed source.
 
-## Audio
-Reciter choice, Play/Pause/Replay, previous/next verse (continues across pages), repeat each verse, and a repeat range (set a start and an end verse; it loops between them). The verse being recited is highlighted, and the position (page and verse) is remembered in the browser and restored by `/listen`.
+## Layout and audio
+- The page area scrolls inside the space between the top bar and the player, so the player never covers verses. "Hide player details" shrinks it to a slim bar (default on phones). On very short windows the page scrolls normally.
+- Audio, the highlighted verse, the position bar and the URL (`?v=`) are one state: playing advances all of them, in both Mushaf and List views and across page turns; picking a verse while listening plays that verse. Switching Mushaf/List keeps the verse and scrolls it into view.
+- Go to: Surah (search by name, meaning or number; type `2:255` to jump to a verse; Makki/Madani, length, order), Juz, Hizb, Page, Ayah. The current Surah, Juz and Hizb are marked.
+- Repeat a range: set a start verse and an end verse; playback loops between them until cleared.
+- Position (page and verse), view, page size and player size are remembered in the browser.

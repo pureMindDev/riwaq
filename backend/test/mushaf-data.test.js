@@ -1,6 +1,7 @@
 // The bundled reader data, checked against REAL Qur'anic references (Madinah Mushaf, Hafs, 604 pages), not against itself.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createMushafData } from '../services/mushafData.js'
 
 const m = createMushafData()
@@ -101,4 +102,41 @@ test('bad requests are refused, not guessed', () => {
 
 test('it refuses to start on data that is not the Qur’an’s shape', () => {
   assert.throws(() => createMushafData({ text: [['a']], layout: { pages: [], juz: [], rub: [], surahs: [] } }), /114 Surahs/)
+})
+
+test('printed lines: every page rebuilds its own text exactly, with 15 lines (8 on pages 1 and 2) and 114 Surah headings in all', () => {
+  let headings = 0
+  for (let n = 1; n <= 604; n++) {
+    const p = m.page(n)
+    assert.equal(p.linesSource, 'printed')
+    const lines = p.rows.filter((r) => r.kind === 'line')
+    const heads = p.rows.filter((r) => r.kind === 'surah')
+    headings += heads.length
+    assert.equal(p.rows.length, n <= 2 ? 8 : 15, `page ${n} row count`)
+    // words in line order are the page's words in verse order, with nothing added, dropped or moved
+    const fromLines = lines.flatMap((l) => l.words).map((w) => `${w.verseKey}#${w.position}`)
+    const fromText = p.verses.flatMap((v) => [...v.text.split(' ').filter(Boolean).map((_, i) => `${v.verseKey}#${i + 1}`), `${v.verseKey}#0`])
+    assert.deepEqual(fromLines, fromText, `page ${n}`)
+    assert.equal(lines.flatMap((l) => l.words).filter((w) => w.type === 'word').map((w) => w.text).join(' '), p.verses.map((v) => v.text).join(' '), `page ${n} text`)
+    assert.ok(lines.every((l) => l.words.length > 0 && l.words[0].type === 'word'), `page ${n}: a line never starts with a verse marker`)
+  }
+  assert.equal(headings, 114)
+})
+
+test('printed lines: known pages (checked against the independent layout, see docs/READER.md)', () => {
+  const rows = (n) => m.page(n).rows.map((r) => (r.kind === 'line' ? r.words.length : r.kind === 'surah' ? `h${r.surah}` : 'b'))
+  assert.deepEqual(rows(1), ['h1', 5, 5, 7, 6, 6, 4, 3])
+  assert.deepEqual(rows(2).slice(0, 3), ['h2', 'b', 8])
+  assert.equal(m.page(42).rows[0].words[0].verseKey, '2:253')
+  assert.equal(m.page(42).rows[0].words.length, 10, 'page 42 line 1 has the 10 words the printed line has')
+  assert.equal(rows(77)[0], 'b', 'An-Nisa: the heading is the last line of page 76, the Bismillah starts page 77')
+  assert.equal(rows(76).at(-1), 'h4')
+  const last = m.page(604).rows.filter((r) => r.kind === 'line').at(-1)
+  assert.deepEqual([last.words.at(-1).verseKey, last.center], ['114:6', true], 'the last line ends the Qur’an, centred')
+})
+
+test('printed lines that do not match the text are refused at start-up, never shown', () => {
+  const lines = JSON.parse(JSON.stringify(JSON.parse(readFileSync(new URL('../data/mushaf/lines.json', import.meta.url), 'utf8'))))
+  lines.pages[41][0] += 1
+  assert.throws(() => createMushafData({ lines }), /printed lines of page 42/)
 })
