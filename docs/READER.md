@@ -36,3 +36,9 @@ Checked against a second, independent line-by-line copy of the Madinah layout (`
 - Go to: Surah (search by name, meaning or number; type `2:255` to jump to a verse; Makki/Madani, length, order), Juz, Hizb, Page, Ayah. The current Surah, Juz and Hizb are marked.
 - Repeat a range: set a start verse and an end verse; playback loops between them until cleared.
 - Position (page and verse), view, page size and player size are remembered in the browser.
+
+## Desktop layout (1000px and wider)
+Follows the supplied mock-up: search bar and "My Progress" on top; Surah / Juz / Page / Ayah selectors with Previous, Next and "Go to…"; a framed Mushaf page; a right panel with Reciter, Player Controls (previous, play/pause, next, replay, progress and time, Repeat Ayah, Repeat Page), View Mode (Mushaf | List) and a tip; a bottom bar with Translation, Font Size, Theme and Full Screen. Phones and tablets keep the compact layout.
+- Themes (green, sand, white, night) are CSS variables and are remembered in the browser. The page frame is drawn in CSS only.
+- **Differences from the mock-up:** the reciter photo is an initials avatar (no licensed photo); the Translation switch is present but disabled ("Not available yet") because no licensed translation is bundled; "My Progress" opens Home (there is no separate progress page); the real 15-line page is shown, so its text is smaller than the mock-up's illustration. The right panel scrolls inside itself on shorter windows.
+- Repeat Page loops the current page; Repeat Ayah repeats the selected verse.

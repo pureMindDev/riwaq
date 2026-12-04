@@ -430,17 +430,21 @@ fieldset.card > legend + * { clear: both; }
 
 /* ---------- Real Mushaf page ---------- */
 .mp {
-  margin: 0.75rem auto 1rem; max-width: 40rem; padding: 0.75rem 1rem 0.6rem; background: #fffdf7; color: #14231d;
+  margin: 0.75rem auto 1rem; max-width: 40rem; padding: 0.75rem 1rem 0.6rem; background: var(--pg-bg, #fffdf7); color: var(--pg-ink, #14231d);
   border: 2px solid #c9b77d; border-radius: 6px; box-shadow: inset 0 0 0 4px #fffdf7, inset 0 0 0 5px #dccfa4, 0 4px 18px rgba(11, 61, 46, 0.1);
 }
-.mp-head { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; font-weight: 600; color: var(--emerald-900); padding: 0 0.25rem 0.5rem; border-bottom: 1px solid #e6dcc0; }
+.mp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.75rem; font-size: 0.85rem; font-weight: 600; color: var(--emerald-900); padding: 0 0.25rem 0.5rem; border-bottom: 1px solid #e6dcc0; }
+.mp-head-title { display: grid; justify-items: center; line-height: 1.25; }
+.mp-head-ar { font-family: var(--font-quran); font-size: 1.5rem; font-weight: 400; line-height: 1.9; }
+.mp-head-en { font-size: 0.95rem; }
+.mp-head-page { text-align: right; }
 .mp-foot { text-align: center; font-family: var(--font-quran); font-size: 1.1rem; color: var(--emerald-900); padding-top: 0.5rem; border-top: 1px solid #e6dcc0; }
 .mp-body { font-size: 22px; padding: 0.4rem 0.15rem; }
 .mp-line { display: flex; justify-content: space-between; align-items: baseline; column-gap: 0.18em; line-height: 1.8; white-space: nowrap; }
 .mp-line.mp-center { justify-content: center; }
 .qw { flex: none; cursor: pointer; border-radius: 0.2em; padding: 0 0.04em; line-height: 1.6; }
 .qw:hover { background: #f3ecd7; }
-.qw-on { background: #d6ecdf; box-shadow: 0 0 0 0.04em #d6ecdf; border-radius: 0.12em; }
+.qw-on { background: var(--pg-hl, #d6ecdf); box-shadow: 0 0 0 0.04em var(--pg-hl, #d6ecdf); border-radius: 0.12em; }
 .qw:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 1px; }
 .mp-surah {
   margin: 0.5rem 0; padding: 0.3rem 0.5rem; text-align: center; font-family: var(--font-quran); font-size: 1.15em; color: var(--emerald-900);
@@ -554,3 +558,81 @@ body.rd-lock .main { padding-bottom: 0; }
 .rd-pageform input { width: 100%; min-width: 0; }
 .rd-pageform select { width: 100%; }
 .rd-pageform .btn { flex: none; }
+
+/* ---------- Reader: desktop layout, page frame, themes ---------- */
+.rd { --pg-bg: #fffdf7; --pg-ink: #14231d; --pg-hl: #cfe9d9; --pg-line: #e6dcc0; }
+.rd[data-theme='sand'] { --pg-bg: #f6ecd2; --pg-ink: #2a2113; --pg-hl: #e7d49a; --pg-line: #d9c88d; }
+.rd[data-theme='white'] { --pg-bg: #ffffff; --pg-ink: #111111; --pg-hl: #dff0e7; --pg-line: #dddddd; }
+.rd[data-theme='night'] { --pg-bg: #10231c; --pg-ink: #e9efe9; --pg-hl: #25624b; --pg-line: #2c4a3f; }
+.rd .mp-head, .rd .mp-foot { border-color: var(--pg-line); }
+.rd[data-theme='night'] .mp-head, .rd[data-theme='night'] .mp-foot, .rd[data-theme='night'] .mp-head-en { color: #cfe6da; }
+.rd[data-theme='night'] .mp-surah { background: #17372b; color: #e9efe9; border-color: #3e6a58; box-shadow: none; }
+.rd[data-theme='night'] .qw:hover { background: #1b3a2e; }
+.rd[data-theme='night'] .rd-list, .rd[data-theme='night'] .rd-verse-text { background: #10231c; color: #e9efe9; }
+.rd[data-theme='night'] .rd-list-surah { background: #17372b; color: #e9efe9; }
+.rd[data-theme='night'] .rd-verse-on { background: #25624b !important; }
+/* the page frame: an ornamental border drawn in CSS (no copied artwork) */
+.rd .mp { border: 12px solid transparent; border-radius: 4px; padding: 0.7rem 1rem 0.6rem;
+  background: linear-gradient(var(--pg-bg), var(--pg-bg)) padding-box,
+    repeating-linear-gradient(135deg, #0f5b46 0 3px, #b8923a 3px 4px, #2a8c6c 4px 7px, #b8923a 7px 8px) border-box;
+  box-shadow: inset 0 0 0 2px #b8923a, 0 6px 22px rgba(11, 61, 46, 0.16); }
+.rd .mp-surah { border-radius: 10px; }
+
+.rd-wide { max-width: 80rem; gap: 0.6rem; }
+.rd-topline { display: flex; align-items: center; gap: 1rem; flex: none; }
+.rd-search { flex: 1; position: relative; }
+.rd-search input { width: 100%; min-height: 46px; padding: 0 1rem 0 2.6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; }
+.rd-search svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--emerald-900); pointer-events: none; }
+.rd-selectors { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; flex: none; padding: 0.55rem 0.7rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.rd-sel { display: grid; gap: 0.15rem; font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); }
+.rd-sel select { min-height: 42px; min-width: 6.5rem; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 12px; background: var(--cream); font: inherit; font-size: 0.98rem; color: var(--emerald-900); font-weight: 600; }
+.rd-sel-surah select { min-width: 12rem; }
+.rd-selectors .rd-spacer { flex: 1; }
+.rd-pos { flex: none; margin: 0; font-size: 0.85rem; color: var(--ink-soft); display: flex; gap: 0.9rem; }
+.rd-wide-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem; }
+.rd-wide .rd-scroll { min-height: 0; }
+.rd-side { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 0.55rem; padding-right: 0.15rem; }
+.rd-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 0.65rem 0.8rem; display: grid; gap: 0.4rem; }
+.rd-card h3 { margin: 0; font-size: 1.05rem; color: var(--emerald-900); }
+.rd-reciter-row { display: flex; gap: 0.7rem; align-items: center; }
+.rd-avatar { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--emerald-100); color: var(--emerald-900); font-weight: 700; border: 2px solid var(--gold-500); }
+.rd-reciter-row select { width: 100%; min-height: 42px; border: 1px solid var(--line); border-radius: 10px; padding: 0 0.5rem; font: inherit; background: var(--cream); }
+.player-panel { border: 0; padding: 0; box-shadow: none; background: transparent; display: grid; gap: 0.6rem; }
+.pp-main { display: flex; justify-content: center; align-items: center; gap: 0.8rem; }
+.pp-btn { width: 44px; height: 44px; border: 0; background: transparent; color: var(--emerald-900); cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
+.pp-btn:hover:not(:disabled) { background: var(--emerald-100); }
+.pp-btn:disabled, .pp-play:disabled { opacity: 0.4; cursor: default; }
+.pp-play { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--emerald-900); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.pp-play svg { width: 28px; height: 28px; }
+.pp-seek { display: grid; gap: 0.2rem; justify-items: center; }
+.pp-seek input { width: 100%; accent-color: var(--emerald-900); }
+.pp-time { font-size: 0.85rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pp-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+.pp-extra .pp-chip { padding: 0 0.3rem; font-size: 0.9rem; }
+.pp-chip { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 42px; padding: 0 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: inherit; font-weight: 600; color: var(--emerald-900); cursor: pointer; }
+.pp-chip[aria-pressed='true'] { background: var(--emerald-900); color: #fff; border-color: var(--emerald-900); }
+.pp-chip:disabled { opacity: 0.45; cursor: default; }
+.rd-tip { background: var(--gold-100); border-color: #e5d6a8; font-size: 0.9rem; color: #4d3f17; }
+.rd-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.4rem; padding: 0.5rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.rd-foot-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; color: var(--ink); }
+.rd-switch { width: 46px; height: 26px; border-radius: 999px; background: #d9d6cc; position: relative; border: 0; opacity: 0.7; cursor: not-allowed; }
+.rd-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.rd-themes { display: inline-flex; gap: 0.45rem; }
+.rd-theme { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #c9c2ac; cursor: pointer; padding: 0; }
+.rd-theme[aria-pressed='true'] { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.rd:fullscreen { max-width: none; background: var(--cream); padding: 0.8rem 1rem; box-sizing: border-box; }
+.rd-fs { margin-left: auto; }
+.rd-wide[data-fit] { display: flex; flex-direction: column; }
+
+/* Desktop side panel: keep Reciter, Player, View Mode and Tip visible together */
+.rd-side .small-print { font-size: 0.74rem; line-height: 1.35; margin: 0; }
+.rd-side .rd-card h3 { margin: 0; font-size: 0.98rem; }
+.rd-side .pp-seek { margin: 0; }
+.rd-side .pp-play { width: 46px; height: 46px; }
+.rd-side .pp-main { gap: 0.6rem; }
+.rd-side { grid-template-columns: minmax(0, 1fr); }
+.rd-side > .rd-card { width: 100%; box-sizing: border-box; justify-self: stretch; }
+.rd-side .player-panel { gap: 0.4rem; }
+.rd-side .player-status { margin: 0; font-size: 0.8rem; min-height: 0; }
+.rd-side .pp-chip { min-height: 38px; }
+.rd-side .rd-tip { font-size: 0.85rem; padding: 0.5rem 0.8rem; }

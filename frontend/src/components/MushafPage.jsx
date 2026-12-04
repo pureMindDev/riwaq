@@ -5,7 +5,7 @@ import { BISMILLAH, arabicNumber, buildPageItems, itemsFromRows, fontName, first
 // One real Mushaf page: the provider's lines, drawn with that page's own font (mode "glyph") or, if the font could not be loaded,
 // with the plain Arabic text of the same words in the same lines (mode "text"). The text size is chosen so the widest line fills
 // the page; every other line is then spread to the same width, as in print.
-export default function MushafPage({ data, mode, selectedKey, onSelect, byId: byIdProp }) {
+export default function MushafPage({ data, mode, selectedKey, onSelect, byId: byIdProp, headSurah }) {
   const ctx = useChapters()
   const ch = byIdProp ? { byId: byIdProp } : ctx
   const items = useMemo(() => (data.rows ? itemsFromRows(data.rows, ch.byId) : buildPageItems(data.lines, ch.byId)), [data.rows, data.lines, ch.byId])
@@ -35,12 +35,20 @@ export default function MushafPage({ data, mode, selectedKey, onSelect, byId: by
     return () => ro?.disconnect()
   }, [items, mode])
 
+  const headC = ch.byId(headSurah || surahsOnPage(data.verses)[0])
   const names = surahsOnPage(data.verses).map((s) => ch.byId(s)?.nameSimple || `Surah ${s}`).join(' · ')
   const family = mode === 'glyph' ? `"${fontName(data.fontPage)}"` : 'var(--font-quran)'
 
   return (
     <section className="mp" data-testid="mushaf-page" data-mode={mode} aria-label={`Page ${data.page} of the Madinah Mushaf`}>
-      <header className="mp-head"><span>{names}</span><span>{data.juz ? `Juz ${data.juz}` : ''}</span></header>
+      <header className="mp-head">
+        <span className="mp-head-side">{data.juz ? `Juz ${data.juz}` : ''}</span>
+        <span className="mp-head-title">
+          {headC && <span className="mp-head-ar" lang="ar" dir="rtl">{headC.nameArabic}</span>}
+          <span className="mp-head-en">{headC?.nameSimple || names}</span>
+        </span>
+        <span className="mp-head-side mp-head-page">Page {data.page}</span>
+      </header>
       <div className="mp-body" ref={bodyRef} lang="ar" dir="rtl" translate="no" style={size ? { fontSize: `${size}px` } : undefined}>
         {items.map((it, n) => {
           if (it.kind === 'surah') return <div key={`s${n}`} className="mp-surah" data-testid="mp-surah"><span>{it.name}</span></div>
