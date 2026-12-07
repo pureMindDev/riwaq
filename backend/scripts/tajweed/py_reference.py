@@ -1,6 +1,6 @@
 """Cross-check: run the SAME ONNX model in Python (onnxruntime + faster-whisper features) and print its decoded text
 for a wav file, so it can be compared with the Node output (`node scripts/tajweed/poc.mjs` saves `heard` per file).
-Usage: pip install onnxruntime numpy faster-whisper ; python py_reference.py models/model-int8.onnx models/config.json file.wav
+Usage: pip install onnxruntime numpy faster-whisper ; python py_reference.py ai-models/model-int8.onnx ai-models/config.json file.wav
 If the model authors' inference.py is available, compare with its `hear()` output too: that is the true reference."""
 import sys, json, wave, numpy as np, onnxruntime as ort
 from faster_whisper.feature_extractor import FeatureExtractor

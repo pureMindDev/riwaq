@@ -8,7 +8,12 @@ export function align(ref, heard) {
   for (let j = 0; j <= m; j++) d[0][j] = j
   for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (ref[i - 1] === heard[j - 1] ? 0 : 1))
   const ops = []
-  let i = n, j = m
+  // Several alignments often cost the same. For the END of the passage choose the one where the reader is taken to have STOPPED
+  // as early as the cost allows, so a learner who stops early does not get the tail of what they said matched to the last words.
+  let end = n
+  for (let k = 0; k <= n; k++) if (d[k][m] + (n - k) === d[n][m]) { end = k; break }
+  for (let k = n; k > end; k--) ops.push({ op: 'missing', i: k - 1, expected: ref[k - 1], heard: '' })
+  let i = end, j = m
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (ref[i - 1] === heard[j - 1] ? 0 : 1)) { ops.push({ op: ref[i - 1] === heard[j - 1] ? 'ok' : 'different', i: i - 1, expected: ref[i - 1], heard: heard[j - 1] }); i--; j-- }
     else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push({ op: 'missing', i: i - 1, expected: ref[i - 1], heard: '' }); i-- }
@@ -31,4 +36,65 @@ export function judgeVerse(ref, heardText) {
     if (r.problems.length) r.status = missing >= Math.ceil(units * 0.6) && missing === r.problems.length ? 'omitted' : 'wrong'
   })
   return { per: ref.p.length ? distance / ref.p.length : 0, distance, words: recs }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Passage judging in the shape the app already uses (same fields as engine/recite.py: words[{aya,text,status,problems,advice}]).
+// Policy, copied from engine/recite.py: a wrong/extra/missing LETTER or VOWEL makes a word "wrong" and blocks; differences in
+// tajweed symbols (madd length, ghunnah, qalqalah, ikhfa'...) are ADVICE and do not block. Trailing omitted words are "not_reached".
+// Each verse is phonetised as if the reader stops at its end; a reader who joins verses may differ at verse ends. Tolerated: an extra
+// short vowel right after a verse's last sound.
+const VOWELS = new Set(['َ', 'ُ', 'ِ'])
+const TAJWEED = {
+  'ڇ': 'Qalqalah: let the letter bounce.', 'ں': 'Ghunnah / ikhfā’: the nasal sound on the nūn.', '۾': 'Ikhfā’ of the mīm: the nasal sound.',
+  'ٲ': 'Hamza with tasheel (a softened hamza).', 'ا': 'Madd: hold this vowel for the right number of counts.', 'ۦ': 'Madd: hold this vowel for the right number of counts.',
+  'ۥ': 'Madd: hold this vowel for the right number of counts.', 'ـ': 'Madd: hold this vowel for the right number of counts.',
+}
+const isTajweedSym = (c) => c in TAJWEED || 'ؙ۪ۜ'.includes(c)
+
+/** @param verses [{aya, p, w, t}] consecutive verse references. @returns {words, reliable, reason, similarity} */
+export function judgePassage(verses, heardText, { tajweedBlocks = false, minSimilarity = 0.4 } = {}) {
+  const words = [], starts = [], verseEnd = new Set()
+  let ref = ''
+  for (const v of verses) {
+    v.t.split(' ').forEach((text, k) => { words.push({ aya: v.aya, text }); starts.push(ref.length + v.w[k]) })
+    ref += v.p; verseEnd.add(ref.length)
+  }
+  const recs = words.map((w, index) => ({ index, aya: w.aya, text: w.text, status: 'ok', problems: [], advice: [] }))
+  const out = { words: recs, reliable: true, reason: null, similarity: 0 }
+  const heard = (heardText || '').replace(/ /g, '')
+  if (!heard) return { ...out, reliable: false, reason: 'no_speech' }
+  const { ops } = align(ref, heard)
+  const same = ops.filter((o) => o.op === 'ok').length
+  out.similarity = Math.round((2 * same / (ref.length + heard.length)) * 1000) / 1000
+  if (out.similarity < minSimilarity) return { ...out, reliable: false, reason: 'too_little_match' }
+  const bounds = [...starts, ref.length]
+  const wordAt = (i) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= i) lo = m; else hi = m - 1 } return lo }
+  const missing = new Array(words.length).fill(0), notOnlyMissing = new Array(words.length).fill(false)
+  for (const o of ops) {
+    if (o.op === 'ok') continue
+    const i = o.op === 'extra' ? o.i : o.i
+    if (o.op === 'extra' && VOWELS.has(o.heard) && (verseEnd.has(o.i) || o.i >= ref.length)) continue // verses joined: vowel after the last sound
+    let w = o.op === 'extra' ? wordAt(Math.max(0, Math.min(ref.length - 1, starts.includes(i) && i > 0 ? i - 1 : i))) : wordAt(Math.min(i, ref.length - 1))
+    const sym = o.op === 'extra' ? o.heard : o.expected
+    const r = recs[w]
+    if (o.op === 'missing') missing[w]++ // every missing sound counts toward 'the whole word was skipped'
+    if (isTajweedSym(sym) && (o.op !== 'different' || isTajweedSym(o.heard))) {
+      const msg = TAJWEED[sym] || 'Tajweed: this sound differs from the expected one here.'
+      const item = { rule: null, message: msg }
+      if (tajweedBlocks) r.problems.push({ kind: 'tajweed', span: sym, expected: o.expected, heard: o.heard }); else if (!r.advice.some((a) => a.message === msg)) r.advice.push(item)
+      continue
+    }
+    const kind = VOWELS.has(sym) || VOWELS.has(o.expected) || VOWELS.has(o.heard) ? 'vowel' : { missing: 'missing', extra: 'extra', different: 'different' }[o.op]
+    if (o.op !== 'missing') notOnlyMissing[w] = true
+    r.problems.push({ kind, span: sym, expected: o.expected, heard: o.heard })
+  }
+  recs.forEach((r, k) => {
+    if (!r.problems.length) return
+    r.status = 'wrong'
+    const units = Math.max(1, bounds[k + 1] - bounds[k])
+    if (missing[k] >= Math.max(1, Math.round(units * 0.6)) && !notOnlyMissing[k]) r.status = 'omitted'
+  })
+  for (let k = recs.length - 1; k >= 0 && recs[k].status === 'omitted'; k--) recs[k].status = 'not_reached'
+  return out
 }

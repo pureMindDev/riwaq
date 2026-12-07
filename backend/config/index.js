@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
 
 // All configuration comes from environment variables. Nothing secret is hard-coded.
@@ -69,6 +70,13 @@ export function loadConfig(env = process.env) {
       // Signs the "the checker said correct" receipt that spoken quiz questions need. Set it when running more than one
       // server (or restarting often); otherwise a random secret per process is used and receipts end on restart.
       proofSecret: env.LETTER_PROOF_SECRET || randomBytes(32).toString('hex'),
+    },
+    // The in-process AI checker (HisnLabs Tajweed v2, ONNX). Used only when no LETTER_ENGINE_URL is set and the model files exist.
+    localEngine: {
+      enabled: env.LOCAL_ENGINE !== 'off',
+      modelPath: env.TAJWEED_MODEL_PATH || fileURLToPath(new URL('../ai-models/model-int8.onnx', import.meta.url)),
+      configPath: env.TAJWEED_CONFIG_PATH || fileURLToPath(new URL('../ai-models/config.json', import.meta.url)),
+      threads: Number(env.TAJWEED_THREADS) || 1,
     },
     recitation: {
       engineUrl: env.RECITATION_ENGINE_URL || '',

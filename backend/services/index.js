@@ -4,6 +4,7 @@ import { createMushafData } from './mushafData.js'
 import { createAlquranCloud, createCombinedQuran } from './alquranCloud.js'
 import { createRecitationEngine } from './recitationEngine.js'
 import { createLetterEngine } from './letterEngine.js'
+import { createLocalEngine } from './tajweed/engine.js'
 import { createPlanItems } from './planItems.js'
 import { createRevisionService } from './revisionService.js'
 import { createMilestoneService } from './milestoneService.js'
@@ -19,7 +20,9 @@ export function createServices({ config, fetchImpl }) {
   const qf = createQuranService({ config, fetchImpl })
   const quran = config.quranFallback.enabled ? createCombinedQuran({ primary: qf, fallback: createAlquranCloud({ apiUrl: config.quranFallback.apiUrl, fetchImpl }) }) : qf
   const engine = createRecitationEngine({ config, fetchImpl })
-  const letterEngine = createLetterEngine({ config, fetchImpl })
+  // The separately hosted Python engine wins when its address is set; otherwise the in-process Tajweed engine is used if its model files are present.
+  const remoteEngine = createLetterEngine({ config, fetchImpl })
+  const letterEngine = remoteEngine.available ? remoteEngine : (() => { const local = createLocalEngine({ config }); return local.available ? local : remoteEngine })()
   const planItems = createPlanItems()
   const hooks = {}
   const revision = createRevisionService({ config, planItems, hooks })

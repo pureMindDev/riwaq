@@ -30,8 +30,8 @@ Measured in this sandbox (2 vCPU): log-mel 74 ms for 5 s of audio, 415 ms for 30
 7. Real-time (streaming) is not implemented; the model processes a whole verse.
 
 ## How to run the real evaluation (on your computer)
-1. Download from the model page into `backend/models/`: `onnx/model-int8.onnx` (and `model-fp32.onnx` if you want to compare) and `config.json`.
-2. `cd backend && npm install` then `node scripts/tajweed/inspect-model.mjs models/model-int8.onnx models/config.json`. Send me the output.
+1. Download from the model page into `backend/ai-models/`: `onnx/model-int8.onnx` (and `model-fp32.onnx` if you want to compare) and `config.json`.
+2. `cd backend && npm install` then `node scripts/tajweed/inspect-model.mjs ai-models/model-int8.onnx ai-models/config.json`. Send me the output.
 3. Record verses (ideally 100+ from 10+ different people incl. women, children, non-Arabic speakers, phone microphones, some with deliberate mistakes). Put the audio and a `labels.json` in a folder:
 ```json
 [{ "file": "ali-1-2.m4a", "surah": 1, "ayah": 2, "teacher": "incorrect", "wrongWords": [1], "omittedWords": [] },
@@ -39,5 +39,14 @@ Measured in this sandbox (2 vCPU): log-mel 74 ms for 5 s of audio, 415 ms for 30
 ```
    Have **two qualified teachers mark them independently** (word indexes from 0, as in the Uthmani text); use only marks they agree on, and report how often they disagreed.
 4. `node scripts/tajweed/poc.mjs <folder> --threads 1` prints latency (p50/p95), real-time factor, CPU and peak memory, verse-level and word-level precision/recall and the false-accusation rate, and saves heard-vs-expected phonemes per file.
-5. For equivalence with Python: `python scripts/tajweed/py_reference.py models/model-int8.onnx models/config.json file.wav` and compare with `heard` in `poc-results.json`.
+5. For equivalence with Python: `python scripts/tajweed/py_reference.py ai-models/model-int8.onnx ai-models/config.json file.wav` and compare with `heard` in `poc-results.json`.
 Proposed release gate (my proposal, adjust with your teachers): false accusations on teacher-correct words very rare (for example under 2%) before this may gate progress; until then show results as advice only. Test on your actual Render instance size, not only your laptop.
+
+## Phase 2 (wired in, experimental): the in-process checker
+`backend/services/tajweed/engine.js` gives the app the same interface as the Python engine (`available`, `healthy`, `check`, `checkPassage`), so the letter "Check me AI" button, the Foundation read-aloud, Hifz and Muraja'ah checks appear without any separately hosted engine.
+- **Selection:** if `LETTER_ENGINE_URL` is set, the Python engine is used exactly as before. If it is not set and the two files exist in `backend/ai-models/`, the in-process checker is used. `LOCAL_ENGINE=off` disables it. Env overrides: `TAJWEED_MODEL_PATH`, `TAJWEED_CONFIG_PATH`, `TAJWEED_THREADS`.
+- **Audio:** 16 kHz WAV is read directly; webm/ogg/mp3/m4a go through ffmpeg (`ffmpeg-static` package, or `FFMPEG_PATH`, or a system ffmpeg). Audio is processed in memory and never stored.
+- **Long passages** are cut at the quietest pause in each 14-28 s window and the heard scripts are joined.
+- **Policy (copied from `engine/recite.py`):** a wrong, extra or missing letter or vowel makes a word *wrong*; a skipped word is *omitted*; trailing omitted words are *not reached*; differences in tajweed symbols (madd length, ghunnah, qalqalah, ikhfa') are *advice* and do not block. Silence or text that does not resemble the passage is reported as unreliable instead of accusing words.
+- **Differences from the Python engine:** no articulation hints (the ONNX file has no sifat heads), so a letter check says only match / miss / none; word attribution is approximate at word edges; verses are judged as if the reader stops at each verse end (an extra short vowel right after a verse end is tolerated).
+- **Tested:** unit tests with a stand-in for the model's output (judging, pause splitting, audio decoding, availability) and an end-to-end route test through the real ONNX runtime using the plumbing fixture. **Not tested:** how well the real model hears real learners, and our audio preprocessing against the authors' (see limits above). Treat all feedback as a practice aid until the teacher evaluation is done.

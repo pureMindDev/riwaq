@@ -1,5 +1,5 @@
 // Proof-of-concept evaluation. Usage (on your computer, real model + real recordings):
-//   node scripts/tajweed/poc.mjs <recordings-dir> [--model models/model-int8.onnx] [--config models/config.json] [--threads 1] [--no-even] [--tail-pad 0]
+//   node scripts/tajweed/poc.mjs <recordings-dir> [--model ai-models/model-int8.onnx] [--config ai-models/config.json] [--threads 1] [--no-even] [--tail-pad 0]
 // <recordings-dir>/labels.json : [{ "file":"a.wav", "surah":1, "ayah":2, "teacher":"correct" | "incorrect",
 //                                   "wrongWords":[1], "omittedWords":[] }]   (word indexes start at 0; see docs/TAJWEED_POC.md)
 // Audio: any format ffmpeg reads (converted to 16 kHz mono) or 16 kHz 16-bit PCM WAV.
@@ -25,7 +25,7 @@ function readAudio(path) {
   const i16 = new Int16Array(raw.buffer, raw.byteOffset, Math.floor(raw.length / 2))
   return Float32Array.from(i16, (v) => v / 32768)
 }
-const model = await loadTajweedModel({ modelPath: opt('model', 'models/model-int8.onnx'), configPath: opt('config', 'models/config.json'), threads: Number(opt('threads', 1)) })
+const model = await loadTajweedModel({ modelPath: opt('model', 'ai-models/model-int8.onnx'), configPath: opt('config', 'ai-models/config.json'), threads: Number(opt('threads', 1)) })
 await model.hear(new Float32Array(16000 * 2)) // warm-up (first run allocates)
 const rows = []; let peakRss = 0
 const cpu0 = process.cpuUsage(), wall0 = performance.now()

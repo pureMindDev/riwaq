@@ -19,6 +19,7 @@
     "mongoose": "^9.11.4"
   },
   "optionalDependencies": {
+    "ffmpeg-static": "^5.2.0",
     "onnxruntime-node": "^1.31.1"
   }
 }

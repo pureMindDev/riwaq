@@ -1,10 +1,10 @@
 // Run FIRST on your computer, with the real files in backend/models/ :
-//   node scripts/tajweed/inspect-model.mjs [models/model-int8.onnx] [models/config.json]
+//   node scripts/tajweed/inspect-model.mjs [ai-models/model-int8.onnx] [ai-models/config.json]
 // Prints what the ONNX file REALLY contains, so nothing is assumed from the model card.
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadVocab } from '../../services/tajweed/ctc.js'
-const [model = 'models/model-int8.onnx', config = 'models/config.json'] = process.argv.slice(2)
+const [model = 'ai-models/model-int8.onnx', config = 'ai-models/config.json'] = process.argv.slice(2)
 const ort = await import('onnxruntime-node')
 const t0 = Date.now()
 const s = await ort.InferenceSession.create(model, { executionProviders: ['cpu'] })
