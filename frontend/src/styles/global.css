@@ -636,3 +636,11 @@ body.rd-lock .main { padding-bottom: 0; }
 .rd-side .player-status { margin: 0; font-size: 0.8rem; min-height: 0; }
 .rd-side .pp-chip { min-height: 38px; }
 .rd-side .rd-tip { font-size: 0.85rem; padding: 0.5rem 0.8rem; }
+
+/* Desktop: less frame and header so the whole 15-line page fits the window height at a readable size */
+.rd-wide .mp { margin: 0.2rem auto 0.3rem; padding: 0.35rem 0.8rem 0.25rem; }
+.rd-wide .mp-head { padding-bottom: 0.2rem; }
+.rd-wide .mp-head-ar { font-size: 1.3rem; line-height: 1.5; }
+.rd-wide .mp-head-en { font-size: 0.85rem; }
+.rd-wide .mp-foot { display: none; }
+.rd-wide .mp-body { padding: 0.2rem 0.15rem; }

@@ -312,7 +312,7 @@ function ReaderPage({ page, index }) {
   )
   const tools = <div className="rd-tools">{viewSeg}{sizeButtons}</div>
   const pageEl = view === 'mushaf'
-    ? <MushafPage data={mushafData} mode="text" selectedKey={selected} onSelect={select} byId={byId} headSurah={sel?.surah} />
+    ? <MushafPage data={mushafData} mode="text" selectedKey={selected} onSelect={select} byId={byId} headSurah={sel?.surah} fitHeight={wide} />
     : <VerseList data={data} byId={byId} selected={selected} onSelect={select} />
   const note = <p className="muted small-print rd-note">{printed ? 'Pages and line breaks follow the printed Madinah Mushaf (1405H print). The letter shapes are a screen font, so line widths look a little different.' : 'Page boundaries follow the Madinah Mushaf. Lines are set by Riwaq and may break differently from the printed copy.'}</p>
   const credits = <p className="muted small-print">Text: Uthmani (Hafs) from quran-transcript (MIT). Page, Juz and Hizb starts: quran-meta (MIT). Printed line breaks: quran-madina-html, 1405H print (Waqf General Public License 2.0). Font: Amiri Quran (OFL).</p>
