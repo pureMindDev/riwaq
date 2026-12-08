@@ -1,6 +1,7 @@
 // Any recording (webm/ogg/mp3/m4a/wav...) -> mono Float32 at 16 kHz, in memory only (nothing is written to disk).
 // 16 kHz mono PCM WAV is read directly; everything else goes through ffmpeg (system `ffmpeg`, FFMPEG_PATH, or the ffmpeg-static package).
 import { spawn } from 'node:child_process'
+import { existsSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 export function parseWav(buf) {
@@ -21,10 +22,11 @@ export function parseWav(buf) {
   return null
 }
 
-function ffmpegPath() {
+export function ffmpegPath() {
+  // a failed or partial ffmpeg-static download leaves a tiny file; the size check below ignores it
   if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH
-  try { const p = createRequire(import.meta.url)('ffmpeg-static'); if (p) return p } catch { /* not installed */ }
-  return 'ffmpeg'
+  try { const p = createRequire(import.meta.url)('ffmpeg-static'); if (p && existsSync(p) && statSync(p).size > 1e6) return p } catch { /* not installed */ }
+  return 'ffmpeg' // a system ffmpeg on PATH
 }
 
 export function decodeAudio(buf, { timeoutMs = 30000 } = {}) {
