@@ -21,6 +21,41 @@ const TABS = [['surah', 'Surah'], ['juz', 'Juz'], ['hizb', 'Hizb'], ['page', 'Pa
 const pageLink = (n, key) => `/listen/page/${n}${key ? `?v=${key}` : ''}`
 
 // ---------------------------------------------------------------- navigator (Surah / Juz / Hizb / Page)
+// "Read from here to here": choose a start and an end verse (any surah, any page) and the reader plays that stretch and
+// loops back to the start when it reaches the end. The start/end chips below still work for "the verse I am on".
+function RangePicker({ index, order, range, selected, onApply, onClear }) {
+  const parse = (k) => order.parse(k) || { surah: 1, verse: 1 }
+  const init = () => { const a = parse(range?.from || selected), b = parse(range?.to || range?.from || selected); return { fs: a.surah, fv: a.verse, ts: b.surah, tv: b.verse } }
+  const [f, setF] = useState(init)
+  useEffect(() => { if (range?.from && range?.to) setF(init()) }, [range?.from, range?.to]) // eslint-disable-line react-hooks/exhaustive-deps
+  const count = (id) => index.surahs[id - 1].versesCount
+  const opts = (id) => Array.from({ length: count(id) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)
+  const surahOpts = index.surahs.map((x) => <option key={x.id} value={x.id}>{x.id}. {x.nameSimple}</option>)
+  const from = `${f.fs}:${f.fv}`, to = `${f.ts}:${f.tv}`
+  const backwards = order.compare(from, to) > 0
+  const setSurah = (side, id) => setF((c) => ({ ...c, [side === 'f' ? 'fs' : 'ts']: id, [side === 'f' ? 'fv' : 'tv']: 1 }))
+  return (
+    <div className="rd-rangepick" data-testid="range-picker">
+      <div className="rd-rp-row">
+        <span className="rd-rp-lab">From</span>
+        <select aria-label="From surah" value={f.fs} onChange={(e) => setSurah('f', Number(e.target.value))}>{surahOpts}</select>
+        <select aria-label="From ayah" value={f.fv} onChange={(e) => setF({ ...f, fv: Number(e.target.value) })}>{opts(f.fs)}</select>
+      </div>
+      <div className="rd-rp-row">
+        <span className="rd-rp-lab">To</span>
+        <select aria-label="To surah" value={f.ts} onChange={(e) => setSurah('t', Number(e.target.value))}>{surahOpts}</select>
+        <select aria-label="To ayah" value={f.tv} onChange={(e) => setF({ ...f, tv: Number(e.target.value) })}>{opts(f.ts)}</select>
+      </div>
+      {backwards && <p className="muted small-print" role="alert">The end must come after the start.</p>}
+      <div className="rd-rp-actions">
+        <button type="button" className="btn btn-primary" disabled={backwards} onClick={() => onApply(from, to)}>Read this range</button>
+        {range && <button type="button" className="link-btn" onClick={onClear}>Clear</button>}
+      </div>
+      {range?.from && range?.to && <p className="rd-range-on" data-testid="range-status">Reading {range.from} &rarr; {range.to}, then back to the start. Press play.</p>}
+    </div>
+  )
+}
+
 function Navigator({ index, page, here, initialQuery = '', onGo, onJump, onClose }) {
   const [tab, setTab] = useState('surah')
   const [ay, setAy] = useState({ surah: here?.surah || 1, verse: String(here?.verse || 1) })
@@ -168,6 +203,7 @@ function ReaderPage({ page, index }) {
   const [navQ, setNavQ] = useState('')
   const [repeatPage, setRepeatPage] = useState(false)
   const [fs, setFs] = useState(false)
+  const [rangeOpen, setRangeOpen] = useState(false)
   const wide = useMedia('(min-width: 1000px)')
   const [range, setRange] = useState(() => {
     const a = order.parse(params.get('v')), b = order.parse(params.get('end'))
@@ -273,6 +309,7 @@ function ReaderPage({ page, index }) {
   if (audioLoading) disabledReason = 'Loading recitation…'
   else if (!audioProblem && selected && !url) disabledReason = 'No audio is available for this verse.'
   const muallimGone = r.list?.featured?.find((f) => f.key === 'minshawi-muallim' && !f.available)
+  const applyRange = (from, to) => { setRange({ from, to }); jump(from) } // jump() finds the right page, even across pages and surahs
   const setEdge = (edge) => {
     if (!selected) return
     // a range is two ends; until both are set nothing loops. Setting an end that crosses the other one drops the other.
@@ -431,6 +468,10 @@ function ReaderPage({ page, index }) {
               ))}
             </section>
             <section className="rd-card">
+              <h3>Read from&hellip; to&hellip;</h3>
+              <RangePicker index={index} order={order} range={range} selected={selected} onApply={applyRange} onClear={() => setRange(null)} />
+            </section>
+            <section className="rd-card">
               <h3>View Mode</h3>
               {viewSeg}
               <details className="rd-options" data-testid="rd-options">
@@ -469,6 +510,16 @@ function ReaderPage({ page, index }) {
 
       <div className="rd-scroll" ref={scrollRef} data-testid="rd-scroll">
         {narrow && tools}
+        <div className="rd-rangebar">
+          <button type="button" className="btn btn-secondary" aria-expanded={rangeOpen} aria-controls="rd-rangecard" onClick={() => setRangeOpen((v) => !v)} data-testid="range-toggle">
+            {range?.from && range?.to ? `Reading ${range.from} \u2192 ${range.to}` : 'Read from\u2026 to\u2026'}
+          </button>
+        </div>
+        {rangeOpen && (
+          <div className="rd-card rd-rangecard" id="rd-rangecard">
+            <RangePicker index={index} order={order} range={range} selected={selected} onApply={(a, b) => { applyRange(a, b); setRangeOpen(false) }} onClear={() => setRange(null)} />
+          </div>
+        )}
         <div className={`rd-stage ${busy ? 'rd-busy' : ''}`} aria-busy={busy}>
           {pageEl}
           <nav className="rd-turn" aria-label="Pages">
