@@ -655,3 +655,5 @@ body.rd-lock .main { padding-bottom: 0; }
 .rd-rangebar { display: flex; margin: 0.2rem 0 0.4rem; }
 .rd-rangebar .btn { min-height: 40px; width: 100%; font-size: 0.95rem; }
 .rd-rangecard { margin: 0 0 0.5rem; }
+.verse-peek { flex: 1; }
+.verse-peek .quran-text { margin: 0; }

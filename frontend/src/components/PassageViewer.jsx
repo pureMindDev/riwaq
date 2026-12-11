@@ -7,6 +7,7 @@ import AsyncMessage from './AsyncMessage.jsx'
 import Attribution from './Attribution.jsx'
 import Player from './Player.jsx'
 import QuranText from './QuranText.jsx'
+import { describePeeks, peekAll, peekNext, peekStats, peekView } from '../lib/peek.js'
 
 // Shows the verses of a passage with audio. Used by Listen, Tahfidh and Muraja'ah.
 const LAYOUT_KEY = 'riwaq:layout'
@@ -22,6 +23,7 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
   const settings = usePrefs()
   const [index, setIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
+  const [peeks, setPeeks] = useState({}) // { verseKey: words revealed }; a fresh attempt (hiding the text again) starts from none
   const activeRef = useRef(null)
   const moved = useRef(false)
 
@@ -94,12 +96,19 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
         )}
         <div className="actions">
           {allowHideText && (
-            <button type="button" className="btn btn-secondary" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+            <button type="button" className="btn btn-secondary" aria-pressed={hidden} onClick={() => { if (!hidden) setPeeks({}); setHidden(!hidden) }}>
               {hidden ? 'Show the text' : 'Hide the text (recite from memory)'}
             </button>
           )}
+          {allowHideText && hidden && current && (
+            <>
+              <button type="button" className="btn btn-secondary" data-testid="peek-next" disabled={peekView(current.textUthmani, peeks[current.verseKey]).done} onClick={() => setPeeks((p) => peekNext(p, current.verseKey, current.textUthmani))}>Peek next word</button>
+              <button type="button" className="btn btn-link" data-testid="peek-all" disabled={peekView(current.textUthmani, peeks[current.verseKey]).done} onClick={() => setPeeks((p) => peekAll(p, current.verseKey, current.textUthmani))}>Show this verse</button>
+            </>
+          )}
           {index > 0 && <button type="button" className="btn btn-secondary" onClick={() => select(0)}>Back to first verse</button>}
         </div>
+        {allowHideText && hidden && <p className="muted small-print" role="status" data-testid="peek-summary">{describePeeks(peekStats(peeks))} Try to recite without peeking: it shows what to revise.</p>}
         <p className="muted small-print">Text: Uthmani script. Recitation: {reciter ? reciter.name : 'loading…'}.</p>
       </div>
   )
@@ -147,7 +156,12 @@ export default function PassageViewer({ surah, from, to, startVerse, onVerseChan
               onClick={() => select(i)}
             >
               <span className="verse-number">{v.verseNumber}</span>
-              {hidden ? <span className="muted">Verse {v.verseNumber} (hidden)</span> : <QuranText>{v.textUthmani}</QuranText>}
+              {hidden ? (() => {
+                const pv = peekView(v.textUthmani, peeks[v.verseKey])
+                return pv.shown
+                  ? <span className="verse-peek" data-testid="verse-peek"><QuranText>{pv.shown}{pv.done ? '' : ' …'}</QuranText></span>
+                  : <span className="muted">Verse {v.verseNumber} (hidden)</span>
+              })() : <QuranText>{v.textUthmani}</QuranText>}
             </button>
           </li>
         ))}
