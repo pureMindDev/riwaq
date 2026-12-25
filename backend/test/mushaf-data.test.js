@@ -140,3 +140,23 @@ test('printed lines that do not match the text are refused at start-up, never sh
   lines.pages[41][0] += 1
   assert.throws(() => createMushafData({ lines }), /printed lines of page 42/)
 })
+
+test("the 556 Ruku': every verse belongs to one, in order, none skipped, and each Surah starts a new one", () => {
+  const idx = m.index()
+  assert.equal(idx.rukus.length, 556)
+  assert.deepEqual(idx.rukus[0], { ruku: 1, surah: 1, verse: 1, startPage: 1 })
+  assert.deepEqual([idx.rukus[1].surah, idx.rukus[1].verse], [2, 1], "Al-Baqarah begins Ruku' 2")
+  let prev = 0
+  for (let n = 1; n <= 604; n++) {
+    for (const v of m.page(n).verses) {
+      assert.ok(Number.isInteger(v.ruku), `${v.verseKey} has no Ruku'`)
+      assert.ok(v.ruku === prev || v.ruku === prev + 1, `${v.verseKey}: Ruku' jumps from ${prev} to ${v.ruku}`)
+      prev = v.ruku
+    }
+  }
+  assert.equal(prev, 556)
+  assert.equal(where(114, 6).ruku, 556)
+  assert.equal(where(1, 1).ruku, 1)
+  for (const s of idx.surahs) assert.ok(idx.rukus.some((r) => r.surah === s.id && r.verse === 1), `Surah ${s.id} starts a Ruku'`)
+  assert.equal(idx.rukus.filter((r) => r.surah === 2).length, 40, 'Al-Baqarah has 40 Ruku')
+})

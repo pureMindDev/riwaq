@@ -9,7 +9,8 @@ const NAV_ITEMS = [
   { to: '/foundation', label: 'Foundation reading', short: 'Reading', icon: 'book' },
   { to: '/tahfidh', label: 'Tahfidh', short: 'Tahfidh', icon: 'star' },
   { to: '/murajaah', label: 'Muraja’ah', short: 'Muraja’ah', icon: 'repeat' },
-  { to: '/listen', label: 'Listen & Practise', short: 'Listen', icon: 'headphones' },
+  // Phones open the Qur'an index (Surah / Page / Juz / Hizb / Ruku'); wide screens go straight to the reader.
+  { to: '/listen', mobileTo: '/quran', label: 'Listen & Practise', short: 'Quran', icon: 'headphones' },
 ]
 
 // Wide screens: a sidebar. Phones: a top bar with a menu drawer, plus the main pages at the bottom within thumb reach.
@@ -37,14 +38,22 @@ export default function Layout() {
     await auth.logout()
   }
   const authed = auth.status === 'authed'
-  const link = (item, className) => (
-    <NavLink key={item.to} to={item.to} end={item.end} className={className}>
-      <Icon name={item.icon} /><span>{className === 'bottom-link' ? item.short : item.label}</span>
-    </NavLink>
-  )
+  const inQuran = /^\/(quran|listen)(\/|$)/.test(location.pathname)
+  const link = (item, className) => {
+    const bottom = className === 'bottom-link'
+    // the Quran tab stays lit on the index and on every reader page
+    const lit = bottom && item.mobileTo ? inQuran : undefined
+    return (
+      <NavLink key={item.to} to={bottom && item.mobileTo ? item.mobileTo : item.to} end={item.end} className={({ isActive }) => `${className}${(lit ?? isActive) ? ' active' : ''}`}>
+        <Icon name={item.icon} /><span>{bottom ? item.short : item.label}</span>
+      </NavLink>
+    )
+  }
+  // The phone reader has its own top and bottom bars, so the app's are hidden there.
+  const readerScreen = /^\/listen\/page\//.test(location.pathname)
 
   return (
-    <div className="shell">
+    <div className={`shell${readerScreen ? ' shell-reader' : ''}`}>
       <a className="skip-link" href="#main">Skip to content</a>
 
       <header className="topbar">

@@ -42,3 +42,14 @@ Follows the supplied mock-up: search bar and "My Progress" on top; Surah / Juz /
 - Themes (green, sand, white, night) are CSS variables and are remembered in the browser. The page frame is drawn in CSS only.
 - **Differences from the mock-up:** the reciter photo is an initials avatar (no licensed photo); the Translation switch is present but disabled ("Not available yet") because no licensed translation is bundled; "My Progress" opens Home (there is no separate progress page); the real 15-line page is shown, so its text is smaller than the mock-up's illustration. The right panel scrolls inside itself on shorter windows.
 - Repeat Page loops the current page; Repeat Ayah repeats the selected verse.
+
+## Phone and tablet reader (below 1000px)
+
+- `/quran` is the index: search (name or `2:255`), last read, quick links, and tabs Surah / Page / Juz / Hizb / Ruku' / Saved.
+- `/listen/page/:n?v=KEY&by=KIND` is one continuous scroll. `by` decides how far the text runs (surah, page, juz, hizb, ruku'); more pages load as you scroll up or down. The URL follows your position, so reload and back keep your place.
+- Tap a verse for: play this verse, play from here, repeat, use as start/end of a selection, save, copy, share.
+- Audio: range, repeat the selection, repeat each verse (none/1/3/5/11/19/until I stop), pause between verses, speed (0.75/1/1.25), stop when the selection ends (on by default), scroll to the verse being played. Mini player with prev/next/seek; lock-screen controls via Media Session.
+- Auto-scroll with five speeds. Settings: view by, text style, Arabic size, page colour.
+- Ruku' starts come from `quran-meta` (`backend/scripts/build-ruku.mjs` -> `backend/data/mushaf/ruku.json`, 556 entries, validated).
+- Tested in headless Chromium at 390px and 820px (desktop 1280px unchanged), against the mock provider. Not tested: real phones, Safari/iOS, the live Quran Foundation API.
+- Not built yet: translation, tafsir, word-by-word, Tajweed colours, offline/download audio, word-by-word audio highlight.

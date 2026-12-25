@@ -12,7 +12,7 @@ import { AppError } from '../utils/AppError.js'
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/mushaf/${name}`, import.meta.url), 'utf8'))
 const readOptional = (name) => { try { return read(name) } catch { return null } }
 
-export function createMushafData({ text = read('uthmani.json'), layout = read('layout.json'), lines = readOptional('lines.json') } = {}) {
+export function createMushafData({ text = read('uthmani.json'), layout = read('layout.json'), lines = readOptional('lines.json'), ruku = readOptional('ruku.json') } = {}) {
   // Every verse has a number 1..6236 in Mushaf order (its "ayah id"); everything else is a range over those numbers.
   const base = [0]
   for (const v of text) base.push(base[base.length - 1] + v.length)
@@ -28,6 +28,7 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
   const pageStart = starts(layout.pages)
   const juzStart = starts(layout.juz)
   const rubStart = starts(layout.rub)
+  const rukuStart = ruku ? starts(ruku) : null // the 556 Ruku' (optional: older data has none)
   // which entry of a sorted list of start ids a verse belongs to (1-based)
   const within = (list, id) => {
     let lo = 0
@@ -42,6 +43,7 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
   if (pageStart.length !== 604 || pageStart[0] !== 1 || !sorted(pageStart)) throw new Error('reader data: the 604 page starts are not valid')
   if (juzStart.length !== 30 || juzStart[0] !== 1 || !sorted(juzStart)) throw new Error('reader data: the 30 Juz starts are not valid')
   if (rubStart.length !== 240 || rubStart[0] !== 1 || !sorted(rubStart)) throw new Error('reader data: the 240 Hizb quarter starts are not valid')
+  if (rukuStart && (rukuStart.length !== 556 || rukuStart[0] !== 1 || !sorted(rukuStart))) throw new Error("reader data: the 556 Ruku' starts are not valid")
   if (layout.surahs.length !== 114 || layout.surahs.some((s, i) => s.id !== i + 1 || s.versesCount !== text[i].length)) throw new Error('reader data: the Surah list does not match the text')
 
   // The printed lines are only used if they fit the text exactly: every page's counts must add up to the words and verse markers on it.
@@ -84,9 +86,10 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
   const info = (id) => {
     const [surah, verse] = keyOf(id)
     const quarter = within(rubStart, id)
-    return { verseKey: `${surah}:${verse}`, surah, verse, juz: within(juzStart, id), hizb: Math.ceil(quarter / 4), quarter, page: within(pageStart, id) }
+    return { verseKey: `${surah}:${verse}`, surah, verse, juz: within(juzStart, id), hizb: Math.ceil(quarter / 4), quarter, page: within(pageStart, id), ...(rukuStart ? { ruku: within(rukuStart, id) } : {}) }
   }
   const bad = (m) => new AppError('VALIDATION_ERROR', m, 400)
+  const layout_ruku = (list, startIds, pageOf) => list.map(([surah, verse], i) => ({ ruku: i + 1, surah, verse, startPage: pageOf(startIds[i]) }))
 
   return {
     totalVerses: total,
@@ -97,6 +100,7 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
         pages: 604,
         surahs: layout.surahs.map((s) => ({ ...s, startPage: within(pageStart, idOf(s.id, 1)), juz: within(juzStart, idOf(s.id, 1)) })),
         juzs: layout.juz.map(([surah, verse], i) => ({ juz: i + 1, surah, verse, startPage: within(pageStart, juzStart[i]) })),
+        ...(rukuStart ? { rukus: layout_ruku(ruku, rukuStart, (id) => within(pageStart, id)) } : {}),
         hizbs: Array.from({ length: 60 }, (_, i) => {
           const [surah, verse] = layout.rub[i * 4]
           return { hizb: i + 1, surah, verse, startPage: within(pageStart, rubStart[i * 4]) }
@@ -112,7 +116,7 @@ export function createMushafData({ text = read('uthmani.json'), layout = read('l
       const verses = []
       for (let id = first; id <= last; id++) {
         const v = info(id)
-        verses.push({ verseKey: v.verseKey, surah: v.surah, verse: v.verse, juz: v.juz, hizb: v.hizb, quarter: v.quarter, text: text[v.surah - 1][v.verse - 1] })
+        verses.push({ verseKey: v.verseKey, surah: v.surah, verse: v.verse, juz: v.juz, hizb: v.hizb, quarter: v.quarter, ...(v.ruku ? { ruku: v.ruku } : {}), text: text[v.surah - 1][v.verse - 1] })
       }
       const rows = rowsFor(n)
       return { page: n, juz: verses[0].juz, hizb: verses[0].hizb, verses, ...(rows ? { rows, linesSource: 'printed' } : {}) }
