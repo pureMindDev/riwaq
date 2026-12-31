@@ -118,3 +118,25 @@ test('app: with model files and no engine address the AI checks show as availabl
   const none = await startStack({ env: { TAJWEED_MODEL_PATH: '/nope', TAJWEED_CONFIG_PATH: '/nope' } })
   try { assert.equal((await none.call('GET', '/api/status')).body.letterCheck.available, false) } finally { await none.close() }
 })
+
+test('passage: speech before or after the passage (basmalah, the next verse) is not blamed on a word', () => {
+  const v = verses(112, 1, 2), ref = v.map((x) => x.p).join('')
+  const other = verses(1, 1, 1)[0].p // a basmalah-like stretch of other sounds
+  const clean = judgePassage(v, ref)
+  assert.ok(clean.words.every((w) => w.status === 'ok'))
+  for (const heard of [other + ref, ref + other, other + ref + other]) {
+    const j = judgePassage(v, heard)
+    assert.equal(j.reliable, true)
+    assert.ok(j.words.every((w) => w.status === 'ok' && w.problems.length === 0), `blamed: ${JSON.stringify(j.words.filter((w) => w.problems.length))}`)
+    assert.ok(j.extraSpeech >= 3)
+  }
+})
+
+test('passage: a real slip inside the passage is still caught, and a one-sound extra at the very start is not ignored', () => {
+  const v = verses(112, 1, 2), ref = v.map((x) => x.p).join('')
+  const slipped = ref.slice(0, 6) + 'ب' + ref.slice(7)
+  const j = judgePassage(v, slipped)
+  assert.ok(j.words.some((w) => w.status === 'wrong'))
+  const one = judgePassage(v, 'ء' + ref)
+  assert.ok(one.words.some((w) => w.problems.length), 'a single extra sound at the start is judged, not hidden')
+})

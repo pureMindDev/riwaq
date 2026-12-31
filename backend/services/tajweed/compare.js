@@ -1,25 +1,35 @@
 // Align the heard phonetic script with the expected one for a verse and attribute differences to words.
 // This is OUR comparison, written for the proof of concept; it is NOT the authors' rule engine (imam.py), which could not be read.
 // It judges phoneme differences only (missing / extra / different symbol). It does not name tajweed rules.
-export function align(ref, heard) {
+// freeEnds: sounds the reader says BEFORE the first expected sound or AFTER the last one (basmalah, a-'udhu, a few extra words)
+// cost nothing and come back as op 'spare', so they are not blamed on a word.
+export function align(ref, heard, { freeEnds = false } = {}) {
   const n = ref.length, m = heard.length
   const d = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1))
   for (let i = 0; i <= n; i++) d[i][0] = i
-  for (let j = 0; j <= m; j++) d[0][j] = j
+  for (let j = 0; j <= m; j++) d[0][j] = freeEnds ? 0 : j
   for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (ref[i - 1] === heard[j - 1] ? 0 : 1))
   const ops = []
+  let m2 = m
+  if (freeEnds) { // trailing extra sounds are free too: start the trace-back at the cheapest column of the last row
+    let best = m
+    for (let j = m; j >= 0; j--) if (d[n][j] < d[n][best]) best = j
+    for (let j = m; j > best; j--) ops.push({ op: 'spare', i: n, expected: '', heard: heard[j - 1] })
+    m2 = best
+  }
   // Several alignments often cost the same. For the END of the passage choose the one where the reader is taken to have STOPPED
   // as early as the cost allows, so a learner who stops early does not get the tail of what they said matched to the last words.
   let end = n
-  for (let k = 0; k <= n; k++) if (d[k][m] + (n - k) === d[n][m]) { end = k; break }
+  for (let k = 0; k <= n; k++) if (d[k][m2] + (n - k) === d[n][m2]) { end = k; break }
   for (let k = n; k > end; k--) ops.push({ op: 'missing', i: k - 1, expected: ref[k - 1], heard: '' })
-  let i = end, j = m
+  let i = end, j = m2
   while (i > 0 || j > 0) {
+    if (freeEnds && i === 0) { ops.push({ op: 'spare', i: 0, expected: '', heard: heard[j - 1] }); j--; continue }
     if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (ref[i - 1] === heard[j - 1] ? 0 : 1)) { ops.push({ op: ref[i - 1] === heard[j - 1] ? 'ok' : 'different', i: i - 1, expected: ref[i - 1], heard: heard[j - 1] }); i--; j-- }
     else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push({ op: 'missing', i: i - 1, expected: ref[i - 1], heard: '' }); i-- }
     else { ops.push({ op: 'extra', i: i, expected: '', heard: heard[j - 1] }); j-- }
   }
-  return { distance: d[n][m], ops: ops.reverse() }
+  return { distance: d[n][m2], ops: ops.reverse() }
 }
 
 /** @param ref {p, w, t} reference record. @returns per word: ok | wrong | omitted, with the phoneme problems found. */
@@ -64,15 +74,27 @@ export function judgePassage(verses, heardText, { tajweedBlocks = false, minSimi
   const out = { words: recs, reliable: true, reason: null, similarity: 0 }
   const heard = (heardText || '').replace(/ /g, '')
   if (!heard) return { ...out, reliable: false, reason: 'no_speech' }
-  const { ops } = align(ref, heard)
+  const { ops } = align(ref, heard, { freeEnds: true })
+  // Sounds before the passage or after it (a basmalah, a-'udhu, the next verse) are not mistakes in the passage. A run of fewer than
+  // MIN_SPARE is more likely a slip inside the first or last word, so it is judged like any other extra sound.
+  const MIN_SPARE = 3
+  const lead = ops.filter((o, k) => o.op === 'spare' && o.i === 0 && ops.slice(0, k).every((x) => x.op === 'spare')).length
+  const trail = ops.filter((o) => o.op === 'spare' && o.i >= ref.length).length
+  let spare = 0
+  for (const o of ops) {
+    if (o.op !== 'spare') continue
+    const keep = o.i === 0 ? lead >= MIN_SPARE : trail >= MIN_SPARE
+    if (keep) spare++; else o.op = 'extra'
+  }
+  out.extraSpeech = spare
   const same = ops.filter((o) => o.op === 'ok').length
-  out.similarity = Math.round((2 * same / (ref.length + heard.length)) * 1000) / 1000
+  out.similarity = Math.round((2 * same / (ref.length + heard.length - spare)) * 1000) / 1000
   if (out.similarity < minSimilarity) return { ...out, reliable: false, reason: 'too_little_match' }
   const bounds = [...starts, ref.length]
   const wordAt = (i) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= i) lo = m; else hi = m - 1 } return lo }
   const missing = new Array(words.length).fill(0), notOnlyMissing = new Array(words.length).fill(false)
   for (const o of ops) {
-    if (o.op === 'ok') continue
+    if (o.op === 'ok' || o.op === 'spare') continue
     const i = o.op === 'extra' ? o.i : o.i
     if (o.op === 'extra' && VOWELS.has(o.heard) && (verseEnd.has(o.i) || o.i >= ref.length)) continue // verses joined: vowel after the last sound
     let w = o.op === 'extra' ? wordAt(Math.max(0, Math.min(ref.length - 1, starts.includes(i) && i > 0 ? i - 1 : i))) : wordAt(Math.min(i, ref.length - 1))
