@@ -52,4 +52,6 @@ Follows the supplied mock-up: search bar and "My Progress" on top; Surah / Juz /
 - Auto-scroll with five speeds. Settings: view by, text style, Arabic size, page colour.
 - Ruku' starts come from `quran-meta` (`backend/scripts/build-ruku.mjs` -> `backend/data/mushaf/ruku.json`, 556 entries, validated).
 - Tested in headless Chromium at 390px and 820px (desktop 1280px unchanged), against the mock provider. Not tested: real phones, Safari/iOS, the live Quran Foundation API.
-- Not built yet: translation, tafsir, word-by-word, Tajweed colours, offline/download audio, word-by-word audio highlight.
+- Translation, tafsir and Tajweed colours (settings sheet): `GET /api/reader/resources`, `/api/reader/pages/:n/content?translation=ID&tajweed=1`, `/api/reader/tafsir?verse=K&id=ID`. The server reduces the provider's HTML to plain text (footnotes removed; Tajweed becomes `{t, c}` segments with a strictly checked class name), so no provider HTML reaches the browser. Nothing is stored or cached. With a translation on, the text switches to verse by verse. Arabic off blurs the text for testing memory. Tafsir is read per verse ("Read tafsir" in the verse menu).
+- **Not verified against the live Quran Foundation API**: tested only against `dev/mock-provider.js`, which follows the documented shapes. Check on your account: the `translations` / `tafsirs` params on `verses/by_page`, the `text_uthmani_tajweed` field, `tafsirs/{id}/by_ayah/{key}`, and the Tajweed class names used for colours.
+- Not built: word-by-word, offline/download audio, word-by-word audio highlight.

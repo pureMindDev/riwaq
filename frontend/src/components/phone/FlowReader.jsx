@@ -5,7 +5,7 @@ import { api, friendlyError } from '../../services/api.js'
 // The scrolling part of the phone reader. It shows a run of Mushaf pages inside one section (a Surah, Juz, Hizb, Ruku' or a single page).
 // Pages are fetched as you approach them, above and below, so the text simply continues. The page you opened at stays where it is
 // when pages are added above it. It tells its parent which verse is at the top of the screen.
-const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, range, anchor, view, selected, onTap, onPosition, bookmarks, onEnds, renderExtras }, ref) {
+const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, range, anchor, view, selected, onTap, onPosition, bookmarks, onEnds, show, transSize, translationId }, ref) {
   const rootRef = useRef(null)
   const topRef = useRef(null)
   const botRef = useRef(null)
@@ -28,6 +28,26 @@ const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, r
       (e) => setFailed({ n, message: friendlyError(e) }),
     ).finally(() => inflight.current.delete(n))
   }, [])
+
+  // Translation text and Tajweed colours for the loaded pages (fetched per page, never stored). Rows show "Loading…" until they arrive.
+  const wantTr = show?.translation && translationId ? translationId : null
+  const wantTj = Boolean(show?.tajweed)
+  const [content, setContent] = useState({ key: '', byKey: new Map(), done: new Set(), failed: false })
+  const ckey = `${wantTr || ''}|${wantTj ? 1 : 0}`
+  const cinflight = useRef(new Set())
+  useEffect(() => {
+    if (!wantTr && !wantTj) return
+    for (let n = win.lo; n <= win.hi; n++) {
+      const id = `${ckey}:${n}`
+      if (!pages.has(n) || cinflight.current.has(id) || (content.key === ckey && content.done.has(n))) continue
+      cinflight.current.add(id)
+      api.readerContent(n, { translation: wantTr, tajweed: wantTj }).then(
+        (d) => setContent((c) => { const base = c.key === ckey ? c : { key: ckey, byKey: new Map(), done: new Set(), failed: false }; const byKey = new Map(base.byKey); for (const v of d.verses) byKey.set(v.verseKey, v); return { ...base, byKey, done: new Set(base.done).add(n) } }),
+        () => setContent((c) => ({ ...(c.key === ckey ? c : { key: ckey, byKey: new Map(), done: new Set() }), failed: true })),
+      ).finally(() => cinflight.current.delete(id))
+    }
+  }, [win, pages, ckey, wantTr, wantTj, content.key, content.done])
+  const contentNow = content.key === ckey ? content : { byKey: new Map(), done: new Set(), failed: false }
 
   const last = pages.get(win.hi)
   const endReached = kind === 'page' || win.hi >= 604 || Boolean(last && range.to && order.compare(last.verses.at(-1).verseKey, range.to) >= 0)
@@ -130,7 +150,7 @@ const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, r
       <div ref={topRef} className="fl-sentinel" aria-hidden="true" />
       {startReached && onEnds.prev}
       {list.map((d) => (
-        <FlowPage key={d.page} data={d} range={range} order={order} byId={byId} view={view} selected={selected} onTap={onTap} bookmarks={bookmarks} renderExtras={renderExtras} />
+        <FlowPage key={d.page} data={d} range={range} order={order} byId={byId} view={view} selected={selected} onTap={onTap} bookmarks={bookmarks} show={show} transSize={transSize} content={contentNow} wantTr={Boolean(wantTr)} />
       ))}
       {failed && (
         <div className="error-box" role="alert"><p>{failed.message}</p><button type="button" className="btn btn-secondary" onClick={() => { const n = failed.n; setFailed(null); fetchPage(n) }}>Try again</button></div>

@@ -65,6 +65,10 @@ export function createMockProvider() {
       { id: 12, reciter_id: 6, name: 'Mock Al-Minshawi', style: { name: 'Murattal', language_name: 'english' } },
     ] })
     if ((m = p.match(/^\/chapter_recitations\/(\d+)\/(\d+)$/))) return json(200, { audio_file: { chapter_id: Number(m[2]), audio_url: `mock/${m[1]}/${m[2]}.mp3` } })
+    // MOCK content endpoints in the documented shapes (placeholder text only, with the HTML the real API is known to send).
+    if (p === '/resources/translations') return json(200, { translations: [{ id: 131, name: 'Mock Translation A', author_name: 'Mock Author', language_name: 'english' }, { id: 20, name: 'Mock Translation B', author_name: 'Other Author', language_name: 'english' }] })
+    if (p === '/resources/tafsirs') return json(200, { tafsirs: [{ id: 169, name: 'Mock Tafsir', author_name: 'Mock Scholar', language_name: 'english' }] })
+    if ((m = p.match(/^\/tafsirs\/(\d+)\/by_ayah\/(\d+:\d+)$/))) return json(200, { tafsir: { resource_id: Number(m[1]), resource_name: 'Mock Tafsir', text: `<h2>Mock heading</h2><p>Placeholder commentary for ${m[2]} &amp; more.</p><p>Second <b>paragraph</b>.</p>` } })
     // MOCK page (not the real Mushaf layout): page 1 is surah 1 verses 1-3 and surah 2 verses 1-2.
     if ((m = p.match(/^\/verses\/by_page\/(\d+)$/))) {
       if (Number(m[1]) !== 1) return json(200, { verses: [], pagination: { next_page: null } })
@@ -81,6 +85,8 @@ export function createMockProvider() {
       }
       const all = ['1:1', '1:2', '1:3', '2:1', '2:2'].map((k) => ({
         verse_key: k, juz_number: 1,
+        ...(url.searchParams.get('translations') ? { translations: [{ resource_id: Number(url.searchParams.get('translations')), text: `Placeholder translation of ${k}<sup foot_note=1>1</sup> with <i>markup</i>` }] } : {}),
+        ...(url.searchParams.get('fields')?.includes('text_uthmani_tajweed') ? { text_uthmani_tajweed: `كلمة <tajweed class=ghunnah>ن</tajweed> <span class=end>١</span>` } : {}),
         ...(url.searchParams.get('words') === 'true' ? { words: wordsOf(k, k === '2:2' ? 5 : 4) } : {}),
       }))
       return json(200, paginate(all, 'verses'))

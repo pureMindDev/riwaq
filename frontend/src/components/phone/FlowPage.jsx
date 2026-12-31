@@ -18,7 +18,14 @@ function Heading({ surah }) {
   )
 }
 
-export default function FlowPage({ data, range, order, byId, view, selected, onTap, bookmarks }) {
+// Arabic text, coloured by Tajweed rule when the provider's coloured text has arrived for this verse.
+function ArabicText({ v, content, show }) {
+  const segs = show?.tajweed ? content.byKey.get(v.verseKey)?.tajweed : null
+  if (!segs?.length) return v.text
+  return segs.map((s, i) => (s.c ? <span key={i} className={`tj tj-${s.c}`}>{s.t}</span> : s.t))
+}
+
+export default function FlowPage({ data, range, order, byId, view, selected, onTap, bookmarks, show, transSize, content = { byKey: new Map(), done: new Set() }, wantTr = false }) {
   const verses = useMemo(() => data.verses.filter((v) => inRange(order, range, v.verseKey)), [data, range, order])
   const lines = useMemo(() => (view === 'mushaf' && !data.rows ? typesetPage(data.page, data.verses, byId) : []), [view, data, byId])
   const mushafData = useMemo(() => ({ page: data.page, fontPage: data.page, juz: data.juz, lines, rows: data.rows, verses: data.verses }), [data, lines])
@@ -37,9 +44,10 @@ export default function FlowPage({ data, range, order, byId, view, selected, onT
       return (
         <div key={v.verseKey}>
           {head && <Heading surah={head} />}
-          <button type="button" className={`rd-verse fl-row${v.verseKey === selected ? ' rd-verse-on fl-on' : ''}`} data-verse={v.verseKey} onClick={() => onTap(v.verseKey)} aria-current={v.verseKey === selected ? 'true' : undefined}>
+          <button type="button" className={`rd-verse fl-row${show?.arabic === false ? ' fl-hide' : ''}${v.verseKey === selected ? ' rd-verse-on fl-on' : ''}`} data-verse={v.verseKey} onClick={() => onTap(v.verseKey)} aria-current={v.verseKey === selected ? 'true' : undefined}>
             <span className="rd-verse-ref">{v.verseKey}{saved.has(v.verseKey) ? ' ★' : ''}</span>
-            <span lang="ar" dir="rtl" translate="no" className="rd-verse-text fl-ar">{v.text} <span className="rd-end">﴿{arabicNumber(v.verse)}﴾</span></span>
+            <span lang="ar" dir="rtl" translate="no" className="rd-verse-text fl-ar"><ArabicText v={v} content={content} show={show} /> <span className="rd-end">﴿{arabicNumber(v.verse)}﴾</span></span>
+            {wantTr && <span className="fl-trans" dir="auto" style={{ fontSize: `${transSize || 16}px` }}>{content.byKey.get(v.verseKey)?.translation ?? (content.failed ? 'The translation could not be loaded.' : content.done.has(data.page) ? '' : 'Loading translation…')}</span>}
           </button>
         </div>
       )
@@ -52,9 +60,9 @@ export default function FlowPage({ data, range, order, byId, view, selected, onT
     for (const v of verses) {
       if (v.verse === 1) { flush(); const s = byId(v.surah); if (s) blocks.push(<Heading key={`h${v.surah}`} surah={s} />) }
       para.push(
-        <span key={v.verseKey} className={`fl-v${v.verseKey === selected ? ' fl-on' : ''}${saved.has(v.verseKey) ? ' fl-saved' : ''}`} data-verse={v.verseKey} role="button" tabIndex={0}
+        <span key={v.verseKey} className={`fl-v${show?.arabic === false ? ' fl-hide' : ''}${v.verseKey === selected ? ' fl-on' : ''}${saved.has(v.verseKey) ? ' fl-saved' : ''}`} data-verse={v.verseKey} role="button" tabIndex={0}
           aria-label={`Verse ${v.verseKey}`} aria-current={v.verseKey === selected ? 'true' : undefined} onClick={() => onTap(v.verseKey)} onKeyDown={(e) => key(e, v.verseKey)}>
-          {v.text}<span className="fl-end"> ﴿{arabicNumber(v.verse)}﴾ </span>
+          <ArabicText v={v} content={content} show={show} /><span className="fl-end"> ﴿{arabicNumber(v.verse)}﴾ </span>
         </span>,
       )
     }

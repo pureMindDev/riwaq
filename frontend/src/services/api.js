@@ -69,6 +69,9 @@ export const api = {
   // The reader's bundled data: always available, no provider needed.
   readerIndex: () => request('/reader/index'),
   readerPage: (n) => request(`/reader/pages/${n}`),
+  readerResources: () => request('/reader/resources'),
+  readerContent: (n, { translation, tajweed }) => request(`/reader/pages/${n}/content?${translation ? `translation=${translation}&` : ''}${tajweed ? 'tajweed=1' : ''}`),
+  readerTafsir: (verse, id) => request(`/reader/tafsir?verse=${encodeURIComponent(verse)}&id=${id}`),
   readerLocate: (surah, verse) => request(`/reader/locate?surah=${surah}&verse=${verse}`),
   assessmentQuestions: () => request('/assessment/questions').then((b) => b.questions),
 

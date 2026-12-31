@@ -126,3 +126,15 @@ body.sh-lock { overflow: hidden; }
 @keyframes sh-in { from { transform: translateX(24px); opacity: .6; } }
 .fl [data-verse], .fl [data-surah-head], .fl-page { scroll-margin-top: 92px; }
 .va-btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------- translation, tafsir, Tajweed, hidden Arabic ---------- */
+.fl-trans { display: block; text-align: left; margin-top: .35rem; line-height: 1.5; opacity: .9; }
+.fl-hide .fl-ar, .fl-hide.fl-v { filter: blur(9px); user-select: none; }
+.tf-body p { margin: 0 0 .8rem; line-height: 1.6; }
+.tj-key { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .2rem; font-size: .9rem; }
+.tj { font-weight: 600; }
+.tj-ghunnah { color: #b45309; } .tj-ikhfa, .tj-ikhfa_shafawi { color: #9a3412; } .tj-idgham_ghunnah, .tj-idgham_shafawi, .tj-idgham_mutajanisayn, .tj-idgham_mutaqaribayn { color: #0f766e; }
+.tj-idgham_wo_ghunnah { color: #4d7c0f; } .tj-iqlab { color: #1d4ed8; } .tj-qalqalah { color: #b91c1c; }
+.tj-madda_normal { color: #a16207; } .tj-madda_permissible { color: #c2410c; } .tj-madda_necessary { color: #be185d; } .tj-madda_obligatory { color: #7e22ce; }
+.tj-slnt, .tj-hamzat_wasl, .tj-laam_shamsiyah { color: #6b7280; }
+.rd.pr[data-theme='night'] .tj { filter: brightness(1.7) saturate(.9); }

@@ -4,6 +4,7 @@
 // Terms note: we do not store Qur'an content. Only the OAuth token is kept
 // in memory (it lasts about an hour).
 import { AppError } from '../utils/AppError.js'
+import { cleanTranslation, parseTajweed, tafsirParagraphs } from '../utils/quranContent.js'
 
 const USER_AGENT = 'DigitalTahfidh/0.1' // a default Python/urllib UA is blocked by the API
 const PER_PAGE = 50
@@ -258,6 +259,55 @@ export function createQuranService({ config, fetchImpl = fetch, now = Date.now }
         throw new AppError('CONTENT_INCOMPLETE', 'The provider returned an incomplete set of verses.', 502)
       }
       return { chapter, verses }
+    },
+
+    // ---- Translations, tafsir and Tajweed colours. Shapes follow the published docs and are NOT verified against a live account.
+    // Nothing here is stored: translation and tafsir text is passed through (reduced to plain text) and never cached.
+    listTranslations: () =>
+      cached('translations', async () => {
+        const json = await get('/resources/translations')
+        if (!Array.isArray(json.translations)) throw bad()
+        return json.translations
+          .filter((t) => Number.isInteger(t?.id) && t.name)
+          .map((t) => ({ id: t.id, name: String(t.name), author: t.author_name ?? null, language: t.language_name ?? null }))
+      }),
+
+    listTafsirs: () =>
+      cached('tafsirs', async () => {
+        const json = await get('/resources/tafsirs')
+        if (!Array.isArray(json.tafsirs)) throw bad()
+        return json.tafsirs
+          .filter((t) => Number.isInteger(t?.id) && t.name)
+          .map((t) => ({ id: t.id, name: String(t.name), author: t.author_name ?? null, language: t.language_name ?? null }))
+      }),
+
+    // Per verse of one Mushaf page: the chosen translation (plain text) and/or the Tajweed-coloured text (segments).
+    async getPageContent(page, { translationId, tajweed = false } = {}) {
+      const params = {}
+      if (translationId) params.translations = translationId
+      if (tajweed) params.fields = 'text_uthmani_tajweed'
+      const raw = await getAllPages(`/verses/by_page/${page}`, params, 'verses')
+      const verses = raw.map((v) => {
+        if (typeof v?.verse_key !== 'string' || !/^\d+:\d+$/.test(v.verse_key)) throw bad()
+        const out = { verseKey: v.verse_key }
+        if (translationId) {
+          const t = Array.isArray(v.translations) ? (v.translations.find((x) => x.resource_id === translationId || x.id === translationId) ?? v.translations[0]) : null
+          out.translation = t ? cleanTranslation(t.text) : null
+        }
+        if (tajweed) out.tajweed = typeof v.text_uthmani_tajweed === 'string' ? parseTajweed(v.text_uthmani_tajweed) : null
+        return out
+      })
+      if (verses.length === 0) throw new AppError('NOT_FOUND', 'The provider has no data for this page.', 404)
+      return { page, verses }
+    },
+
+    // The tafsir for one verse: { verseKey, id, name, paragraphs }
+    async getTafsir(verseKey, tafsirId) {
+      if (!/^\d+:\d+$/.test(verseKey)) throw new AppError('INVALID_PARAMETER', 'Unknown verse.', 400)
+      const json = await get(`/tafsirs/${tafsirId}/by_ayah/${verseKey}`)
+      const t = json.tafsir
+      if (!t || typeof t.text !== 'string') throw bad()
+      return { verseKey, id: tafsirId, name: String(t.resource_name ?? ''), paragraphs: tafsirParagraphs(t.text) }
     },
 
     async listReciters() {

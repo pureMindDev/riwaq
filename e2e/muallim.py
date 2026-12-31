@@ -10,14 +10,16 @@ wrong_word = lambda text: text.replace("تَجْرِيبِيٌّ", "مُخْتَ
 wrong_vowel = lambda text: text.replace("لَيْسَ", "لَيْسِ")
 passage_text = lambda surah, a, b: " ".join(V(n) for n in range(a, b + 1))
 
-def recite(page, transcript, button="Submit to the Muallim"):
-    """Record ~1s with the fake microphone, then send it to the Muallim (the test engine returns `transcript`)."""
+def recite(page, transcript, button=None):
+    """Tick the consent box once (it is remembered), record ~1s with the fake microphone, press Stop: the recording is sent straight away
+    (the test engine returns `transcript`). `button` is kept for old callers and ignored."""
     say(transcript)
-    page.get_by_role("button", name=re.compile("Start reciting")).first.click()
+    box = page.get_by_label(re.compile("I understand my recording is sent")).first
+    if box.count() and not box.is_checked():
+        box.check()
+    page.get_by_role("button", name=re.compile("Start reciting|Record again")).first.click()
     page.wait_for_timeout(900)
-    page.get_by_role("button", name="Stop", exact=True).click()
-    page.get_by_label(re.compile("I understand my recording is sent")).first.check()
-    page.get_by_role("button", name=button).first.click()
+    page.get_by_role("button", name=re.compile("Stop and submit")).click()
 
 def api(page, method, path, body=None):
     return page.evaluate("""async ([m, p, b]) => {

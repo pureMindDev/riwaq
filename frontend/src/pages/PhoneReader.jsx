@@ -7,11 +7,13 @@ import MiniPlayer from '../components/phone/MiniPlayer.jsx'
 import AudioSheet from '../components/phone/AudioSheet.jsx'
 import ReciterSheet from '../components/phone/ReciterSheet.jsx'
 import SettingsSheet from '../components/phone/SettingsSheet.jsx'
+import TafsirSheet from '../components/phone/TafsirSheet.jsx'
 import VerseActions from '../components/phone/VerseActions.jsx'
 import { useAsync } from '../hooks/useAsync.js'
 import { useAudioUrls } from '../hooks/useAudioUrls.js'
 import { useAutoScroll, AUTO_SPEEDS } from '../hooks/useAutoScroll.js'
 import { usePrefs } from '../hooks/usePrefs.js'
+import { useReaderResources } from '../hooks/useReaderResources.js'
 import { useReciters } from '../hooks/useReciters.js'
 import { useVersePlayer } from '../hooks/useVersePlayer.js'
 import { api, friendlyError } from '../services/api.js'
@@ -119,6 +121,8 @@ export default function PhoneReader({ page, index }) {
   const [audioOpen, setAudioOpen] = useState(false)
   const [reciterOpen, setReciterOpen] = useState(false)
   const [actionKey, setActionKey] = useState(null)
+  const [tafsirKey, setTafsirKey] = useState(null)
+  const resources = useReaderResources(settingsOpen || settings.show.translation || settings.show.tafsir)
   const [note, setNote] = useState('')
   const [draft, setDraft] = useState(null)
   const [auto, setAuto] = useState(false)
@@ -229,7 +233,7 @@ export default function PhoneReader({ page, index }) {
             key={`${kind}|${anchor.unit}|${anchor.key}|${anchor.page}`}
             ref={flow} order={order} byId={byId} scopes={scopes} kind={kind} range={anchor.range}
             anchor={{ page: anchor.page, key: anchor.key, data: anchor.data }}
-            view={settings.phoneView} selected={selected} onTap={onTap} onPosition={onPosition} bookmarks={bookmarks}
+            view={settings.show.translation && settings.translationId && settings.phoneView === 'flow' ? 'list' : settings.phoneView} show={settings.show} transSize={settings.transSize} translationId={settings.translationId} selected={selected} onTap={onTap} onPosition={onPosition} bookmarks={bookmarks}
             onEnds={{ prev: edge(-1), next: edge(1) }}
           />
         )}
@@ -263,7 +267,8 @@ export default function PhoneReader({ page, index }) {
       </div>
 
       {contents && <Navigator index={index} page={shownPos?.page || page} here={shownPos} initialQuery="" onGo={go} onJump={jump} onClose={() => setContents(false)} />}
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} scopes={scopes} onScope={changeScope} />
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} scopes={scopes} onScope={changeScope} resources={resources} />
+      <TafsirSheet open={Boolean(tafsirKey)} onClose={() => setTafsirKey(null)} verseKey={tafsirKey} tafsirId={settings.tafsirId} surahName={tafsirKey ? byId(order.parse(tafsirKey).surah)?.nameSimple : ''} />
       <AudioSheet
         open={audioOpen} onClose={() => setAudioOpen(false)} index={index} order={order} draft={draft} onDraft={setDraft}
         canPlay={Boolean(reciters.reciter)} audio={settings.audio} onAudio={(p) => prefs.setAudio(p)} reciterName={reciters.reciter?.name}
@@ -280,6 +285,7 @@ export default function PhoneReader({ page, index }) {
         onStart={() => openAudio(actionKey, draft && order.compare(draft.to, actionKey) >= 0 ? draft.to : null)}
         onEnd={() => openAudio(draft && order.compare(draft.from, actionKey) <= 0 ? draft.from : actionKey, actionKey)}
         onSave={() => prefs.toggleBookmark(actionKey)} onCopy={copy} onShare={share}
+        extra={settings.show.tafsir && settings.tafsirId ? <li><button type="button" className="va-btn" data-testid="va-tafsir" onClick={() => { setTafsirKey(actionKey); setActionKey(null) }}>Read tafsir</button></li> : null}
       />
       {reciters.status === 'error' && <span className="sr-only" role="status">{friendlyError(reciters.error)}</span>}
     </>

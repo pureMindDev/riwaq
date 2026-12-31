@@ -39,6 +39,9 @@ export function createRoutes(services) {
   r.get('/reader/index', quran.readerIndex)
   r.get('/reader/pages/:n', quran.readerPage)
   r.get('/reader/locate', quran.readerLocate)
+  r.get('/reader/resources', quran.readerResources)
+  r.get('/reader/pages/:n/content', quran.readerContent)
+  r.get('/reader/tafsir', quran.readerTafsir)
 
   // ---- accounts
   const a = authController(services)
