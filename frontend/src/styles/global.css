@@ -306,8 +306,18 @@ fieldset.card > legend + * { clear: both; }
 .muallim-try_again { border-color: #a8332a; background: #fdf6f5; }
 .muallim-unclear { border-color: var(--gold-500); background: var(--gold-100); }
 .muallim-words { font-size: 1.7rem; line-height: 2.4; margin: 0.6rem 0; font-family: var(--font-arabic, inherit); }
-.mw { padding: 0 0.15em; border-radius: 6px; }
+.mw { padding: 0 0.2em; border-radius: 8px; border: 0; font: inherit; color: inherit; background: transparent; cursor: pointer; min-height: 44px; }
+.mw-open { outline: 3px solid var(--gold-500); outline-offset: 1px; }
+.mw-end { color: var(--gold-500); font-size: .8em; }
+.mw-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.mw-key { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.mw-hint { margin: .4rem 0; padding: .6rem .8rem; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 1.05rem; }
+.mw-hint-word { font-family: var(--font-quran); font-size: 1.4rem; margin-inline-end: .3rem; }
+.mw-practise { margin-top: .6rem; }
+.mw-chips { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; font-size: 1.5rem; }
+.mw-details { margin-top: .6rem; } .mw-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--ink-soft); }
 .mw-ok { background: #dff3e8; }
+.mw-key.mw-ok { background: #9bd5b4; } .mw-key.mw-wrong { background: #e8a39c; } .mw-key.mw-not_reached { background: #c9c9c9; }
 .mw-wrong { background: #f9dcd8; color: #8a2119; }
 .mw-omitted { background: #f9dcd8; color: #8a2119; text-decoration: underline wavy #a8332a; }
 .mw-not_reached { background: #ececec; color: #666; }

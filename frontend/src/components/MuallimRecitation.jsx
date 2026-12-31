@@ -66,7 +66,7 @@ export default function MuallimRecitation({ submit, onResult, title = 'Recite to
       )}
       {state.status === 'success' && (
         <>
-          <MuallimFeedback feedback={state.data} />
+          <MuallimFeedback feedback={state.data} words={state.data.result?.mode === 'ai' ? state.data.result.words : undefined} />
           {!state.data.passed && <div><button type="button" className="btn btn-primary" onClick={again}>Recite again</button></div>}
         </>
       )}
