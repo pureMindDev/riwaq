@@ -9,7 +9,7 @@ import { filterSurahs } from '../lib/surahFilter.js'
 import { QUICK_LINKS } from '../lib/quickLinks.js'
 
 // The Qur'an index for phones: find a place by Surah, Page, Juz, Hizb or Ruku', pick up where you left off, or open a saved verse.
-const TABS = [['surah', 'Surah'], ['page', 'Page'], ['juz', 'Juz'], ['hizb', 'Hizb'], ['ruku', 'Ruku’'], ['saved', 'Saved']]
+const TABS = [['surah', 'Surah'], ['page', 'Page'], ['juz', 'Juz'], ['hizb', 'Hizb'], ['ruku', 'Ruku’'], ['saved', 'Saved'], ['review', 'Review']]
 const PLACE_WORD = { makkah: 'Makki', madinah: 'Madani' }
 const open = (page, key, by) => `/listen/page/${page}?v=${key}${by ? `&by=${by}` : ''}`
 const verseLink = (key) => { const [s, v] = key.split(':'); return `/listen/${s}?from=${v}` } // finds the page for us
@@ -86,6 +86,17 @@ function Index({ index }) {
             {tab === 'juz' && <ul className="mq-list">{index.juzs.map((j) => simple(j.juz, open(j.startPage, `${j.surah}:${j.verse}`, 'juz'), `Juz ${j.juz}`, `${name(j.surah)} ${j.surah}:${j.verse} · page ${j.startPage}`))}</ul>}
             {tab === 'hizb' && <ul className="mq-list">{index.hizbs.map((h) => simple(h.hizb, open(h.startPage, `${h.surah}:${h.verse}`, 'hizb'), `Hizb ${h.hizb}`, `${name(h.surah)} ${h.surah}:${h.verse} · page ${h.startPage}`))}</ul>}
             {tab === 'ruku' && <ul className="mq-list">{(index.rukus || []).map((r) => simple(r.ruku, open(r.startPage, `${r.surah}:${r.verse}`, 'ruku'), `Ruku’ ${r.ruku}`, `${name(r.surah)} ${r.surah}:${r.verse} · page ${r.startPage}`))}</ul>}
+            {tab === 'review' && (settings.weak.length === 0
+              ? <p className="muted mq-empty" data-testid="mq-empty-review">Nothing to review. In the reader, tap “Test me”, recite some verses from memory, and any verse with a mistake is listed here.</p>
+              : <ul className="mq-list" data-testid="mq-review">{settings.weak.map((b) => {
+                const [s, v] = b.key.split(':').map(Number)
+                return (
+                  <li key={b.key} className="mq-saved">
+                    <Link className="mq-row" to={verseLink(b.key)}><span className="mq-num">{s}</span><span className="mq-main"><strong>{name(s)} {s}:{v}</strong><small>Needs another try</small></span></Link>
+                    <button type="button" className="mq-remove" aria-label={`Remove ${name(s)} ${s}:${v} from review`} onClick={() => prefs.clearWeak(b.key)}>&times;</button>
+                  </li>
+                )
+              })}</ul>)}
             {tab === 'saved' && (settings.bookmarks.length === 0
               ? <p className="muted mq-empty" data-testid="mq-empty-saved">No saved verses yet. While reading, tap a verse and choose “Save verse”. Saved verses stay on this device.</p>
               : <ul className="mq-list" data-testid="mq-saved">{settings.bookmarks.map((b) => {

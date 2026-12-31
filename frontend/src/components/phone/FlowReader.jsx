@@ -5,7 +5,7 @@ import { api, friendlyError } from '../../services/api.js'
 // The scrolling part of the phone reader. It shows a run of Mushaf pages inside one section (a Surah, Juz, Hizb, Ruku' or a single page).
 // Pages are fetched as you approach them, above and below, so the text simply continues. The page you opened at stays where it is
 // when pages are added above it. It tells its parent which verse is at the top of the screen.
-const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, range, anchor, view, selected, onTap, onPosition, bookmarks, onEnds, show, transSize, translationId }, ref) {
+const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, range, anchor, view, selected, onTap, onPosition, bookmarks, onEnds, show, transSize, translationId, hideFn, marks }, ref) {
   const rootRef = useRef(null)
   const topRef = useRef(null)
   const botRef = useRef(null)
@@ -150,7 +150,7 @@ const FlowReader = forwardRef(function FlowReader({ order, byId, scopes, kind, r
       <div ref={topRef} className="fl-sentinel" aria-hidden="true" />
       {startReached && onEnds.prev}
       {list.map((d) => (
-        <FlowPage key={d.page} data={d} range={range} order={order} byId={byId} view={view} selected={selected} onTap={onTap} bookmarks={bookmarks} show={show} transSize={transSize} content={contentNow} wantTr={Boolean(wantTr)} />
+        <FlowPage key={d.page} data={d} range={range} order={order} byId={byId} view={view} selected={selected} onTap={onTap} bookmarks={bookmarks} show={show} transSize={transSize} content={contentNow} wantTr={Boolean(wantTr)} hideFn={hideFn} marks={marks} />
       ))}
       {failed && (
         <div className="error-box" role="alert"><p>{failed.message}</p><button type="button" className="btn btn-secondary" onClick={() => { const n = failed.n; setFailed(null); fetchPage(n) }}>Try again</button></div>

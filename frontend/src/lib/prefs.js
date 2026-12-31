@@ -12,6 +12,7 @@ export const TRANS_SIZE = { min: 13, max: 26, def: 16 }
 const REPEATS = [0, 1, 3, 5, 11, 19, 'inf'] // 'inf' is stored as text because JSON cannot hold Infinity
 const DELAYS = [0, 1000, 2000, 3000, 5000, 'verse']
 const SPEEDS = [0.75, 1, 1.25]
+const MAX_WEAK = 300
 const MAX_BOOKMARKS = 200
 const MAX_RECENT = 6
 const defaultAudio = () => ({ repeatAyah: 0, repeatRange: 0, delay: 0, speed: 1, stopAfterRange: true, scroll: true })
@@ -20,7 +21,7 @@ const defaults = () => ({
   // the phone reader
   phoneView: 'flow', scope: 'surah', arabicSize: ARABIC_SIZE.def, transSize: TRANS_SIZE.def, autoScrollSpeed: 2,
   show: { arabic: true, translation: false, tafsir: false, wbw: false, tajweed: false },
-  translationId: null, tafsirId: null, wbwLang: 'en', audio: defaultAudio(), bookmarks: [], recent: [],
+  translationId: null, tafsirId: null, wbwLang: 'en', audio: defaultAudio(), bookmarks: [], recent: [], weak: [],
 })
 
 const intIn = (v, min, max, def) => (Number.isInteger(v) && v >= min && v <= max ? v : def)
@@ -51,6 +52,9 @@ function cleanPhone(data) {
       stopAfterRange: a.stopAfterRange !== false,
       scroll: a.scroll !== false,
     },
+    weak: Array.isArray(data.weak)
+      ? data.weak.filter((b) => b && keyOk(b.key) && Number.isFinite(b.at)).slice(0, MAX_WEAK).map((b) => ({ key: b.key, at: b.at }))
+      : [],
     bookmarks: Array.isArray(data.bookmarks)
       ? data.bookmarks.filter((b) => b && keyOk(b.key) && Number.isFinite(b.at)).slice(0, MAX_BOOKMARKS).map((b) => ({ key: b.key, at: b.at }))
       : [],
@@ -108,6 +112,13 @@ export function createPrefs(storage) {
       commit({ ...state, bookmarks: has ? state.bookmarks.filter((b) => b.key !== key) : [{ key, at: Date.now() }, ...state.bookmarks].slice(0, MAX_BOOKMARKS) })
       return !has
     },
+    // Recite-from-memory results: verses with a wrong or skipped word are kept for review; verses recited cleanly leave the list.
+    recordMemory({ weak = [], clean = [] }) {
+      const drop = new Set([...weak, ...clean].filter(keyOk))
+      const add = weak.filter(keyOk).map((key) => ({ key, at: Date.now() }))
+      commit({ ...state, weak: [...add, ...state.weak.filter((w) => !drop.has(w.key))].slice(0, MAX_WEAK) })
+    },
+    clearWeak: (key) => commit({ ...state, weak: state.weak.filter((w) => w.key !== key) }),
     setAudio: (patch) => commit({ ...state, audio: { ...state.audio, ...patch } }),
     setShow: (patch) => commit({ ...state, show: { ...state.show, ...patch } }),
     clear: () => commit(defaults()),

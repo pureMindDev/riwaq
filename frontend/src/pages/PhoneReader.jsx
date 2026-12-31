@@ -8,11 +8,14 @@ import AudioSheet from '../components/phone/AudioSheet.jsx'
 import ReciterSheet from '../components/phone/ReciterSheet.jsx'
 import SettingsSheet from '../components/phone/SettingsSheet.jsx'
 import TafsirSheet from '../components/phone/TafsirSheet.jsx'
+import MemoryBar from '../components/phone/MemoryBar.jsx'
+import MemorySheet from '../components/phone/MemorySheet.jsx'
 import VerseActions from '../components/phone/VerseActions.jsx'
 import { useAsync } from '../hooks/useAsync.js'
 import { useAudioUrls } from '../hooks/useAudioUrls.js'
 import { useAutoScroll, AUTO_SPEEDS } from '../hooks/useAutoScroll.js'
 import { usePrefs } from '../hooks/usePrefs.js'
+import { useRecorder } from '../hooks/useRecorder.js'
 import { useReaderResources } from '../hooks/useReaderResources.js'
 import { useReciters } from '../hooks/useReciters.js'
 import { useVersePlayer } from '../hooks/useVersePlayer.js'
@@ -21,6 +24,8 @@ import { createOrder } from '../lib/reader.js'
 import { createScopes, SCOPE_KINDS } from '../lib/scopes.js'
 import { READER_THEMES, SCOPES, prefs } from '../lib/prefs.js'
 
+const CONSENT_KEY = 'riwaq:muallim-consent'
+const readConsent = () => { try { return localStorage.getItem(CONSENT_KEY) === '1' } catch { return false } }
 const link = (page, key, by) => `/listen/page/${page}?${key ? `v=${key}&` : ''}by=${by}`
 const kindLabel = (k) => SCOPE_KINDS.find((x) => x.key === k)?.label || k
 
@@ -130,6 +135,59 @@ export default function PhoneReader({ page, index }) {
   useAutoScroll(auto, settings.autoScrollSpeed, stopAuto)
 
   const here = selected || shownPos?.key
+  // ---- recite from memory: the text of the chosen verses is hidden, you recite, the AI checker marks each word
+  const [memOpen, setMemOpen] = useState(false)
+  const [memDraft, setMemDraft] = useState(null)
+  const [memory, setMemory] = useState(null)
+  const [canCheck, setCanCheck] = useState(false)
+  const [consent, setConsentState] = useState(readConsent)
+  const setConsent = (v) => { setConsentState(v); try { localStorage.setItem(CONSENT_KEY, v ? '1' : '0') } catch { /* ignore */ } }
+  const memRef = useRef(null); memRef.current = memory
+  const cancelled = useRef(false)
+  const runCheck = async (blob) => {
+    const m = memRef.current
+    if (!m) return
+    setMemory({ ...m, phase: 'checking' })
+    try {
+      const a = order.parse(m.from), b = order.parse(m.to)
+      const data = await api.analyze(blob, a.surah, a.verse, b.verse)
+      const r = data.result
+      if (data.feedback?.verdict === 'unclear' || r?.mode !== 'ai' || !r.words?.length) {
+        return setMemory({ ...m, phase: 'error', message: data.feedback?.headline || 'I could not hear you clearly. Try again, a little closer to the microphone.' })
+      }
+      const marks = new Map()
+      for (const w of r.words) { const k = `${a.surah}:${w.aya}`; if (!marks.has(k)) marks.set(k, []); marks.get(k).push(w.status) }
+      const weak = [], clean = []
+      for (const [k, st] of marks) (st.every((x) => x === 'ok') ? clean : weak).push(k)
+      prefs.recordMemory({ weak, clean })
+      const total = r.words.length, right = r.words.filter((w) => w.status === 'ok').length
+      setMemory({ ...m, phase: 'done', marks, weak, right, total })
+    } catch (e) {
+      setMemory({ ...m, phase: 'error', message: friendlyError(e) })
+    }
+  }
+  const rec = useRecorder({ onRecorded: (b) => { if (!cancelled.current) runCheck(b) } })
+  const openMemory = () => {
+    const k = here
+    if (!k) return
+    const { surah, verse } = order.parse(k)
+    const count = byId(surah)?.versesCount || verse
+    setMemDraft({ from: verse, to: Math.min(count, verse + 4) })
+    setMemOpen(true)
+  }
+  const startMemory = () => {
+    const surahId = order.parse(here).surah
+    const from = `${surahId}:${memDraft.from}`, to = `${surahId}:${memDraft.to}`
+    player.stop(); setPlayRange(null); setAuto(false)
+    setMemOpen(false)
+    setMemory({ from, to, phase: 'ready' })
+    api.status().then((st) => setCanCheck(st?.recitation?.available === true), () => setCanCheck(false))
+    setTimeout(() => flow.current?.scrollToVerse(from), 50)
+  }
+  const stopMemory = () => { cancelled.current = true; rec.stop(); rec.clear(); setMemory(null) }
+  const recordMemory = async () => { cancelled.current = false; setMemory((m) => ({ ...m, phase: 'recording' })); const ok = await rec.start(); if (ok === false) setMemory((m) => ({ ...m, phase: 'error', message: 'The microphone could not be started.' })) }
+  const hideFn = useMemo(() => (memory && memory.phase !== 'done' ? (k) => order.compare(k, memory.from) >= 0 && order.compare(k, memory.to) <= 0 : null), [memory?.from, memory?.to, memory?.phase, order]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const scopeEnd = useCallback(() => {
     const a = anchorRef.current
     if (a?.range?.to) return a.range.to
@@ -233,13 +291,13 @@ export default function PhoneReader({ page, index }) {
             key={`${kind}|${anchor.unit}|${anchor.key}|${anchor.page}`}
             ref={flow} order={order} byId={byId} scopes={scopes} kind={kind} range={anchor.range}
             anchor={{ page: anchor.page, key: anchor.key, data: anchor.data }}
-            view={settings.show.translation && settings.translationId && settings.phoneView === 'flow' ? 'list' : settings.phoneView} show={settings.show} transSize={settings.transSize} translationId={settings.translationId} selected={selected} onTap={onTap} onPosition={onPosition} bookmarks={bookmarks}
+            view={settings.show.translation && settings.translationId && settings.phoneView === 'flow' ? 'list' : settings.phoneView} show={settings.show} transSize={settings.transSize} translationId={settings.translationId} hideFn={hideFn} marks={memory?.phase === 'done' ? memory.marks : undefined} selected={selected} onTap={onTap} onPosition={onPosition} bookmarks={bookmarks}
             onEnds={{ prev: edge(-1), next: edge(1) }}
           />
         )}
 
         <audio ref={audioRef} preload="none" />
-        {player.key && (
+        {player.key && !memory && (
           <MiniPlayer
             label={`${playing} ${player.key}`} reciter={reciters.reciter?.name} status={playStatus} playing={player.playing}
             range={playRange && playRange.from !== playRange.to ? playRange : null}
@@ -249,6 +307,7 @@ export default function PhoneReader({ page, index }) {
           />
         )}
 
+        {memory && <MemoryBar memory={memory} label={`${byId(order.parse(memory.from).surah)?.nameSimple} ${memory.from}–${order.parse(memory.to).verse}`} consent={consent} onConsent={setConsent} canCheck={canCheck} onRecord={recordMemory} onStop={() => rec.stop()} onCancel={stopMemory} onAgain={() => setMemory({ from: memory.from, to: memory.to, phase: 'ready' })} onDone={stopMemory} />}
         {auto && (
           <div className="pr-auto" role="group" aria-label="Auto-scroll speed" data-testid="rd-auto-speed">
             <button type="button" className="pr-ic" aria-label="Slower" disabled={settings.autoScrollSpeed <= 1} onClick={() => prefs.set({ autoScrollSpeed: settings.autoScrollSpeed - 1 })}>&minus;</button>
@@ -262,6 +321,7 @@ export default function PhoneReader({ page, index }) {
           <button type="button" className="pr-tool" onClick={() => setContents(true)} data-testid="rd-contents"><span aria-hidden="true">☰</span>Contents</button>
           <button type="button" className="pr-tool" aria-pressed={auto} onClick={() => setAuto((a) => !a)} data-testid="rd-auto"><span aria-hidden="true">⇩</span>Auto-scroll</button>
           <button type="button" className="pr-tool" onClick={() => openAudio()} data-testid="rd-audio"><span aria-hidden="true">▶</span>Play audio</button>
+          <button type="button" className="pr-tool" onClick={openMemory} disabled={!here || Boolean(memory)} data-testid="rd-memory"><span aria-hidden="true">◐</span>Test me</button>
           <button type="button" className="pr-tool" aria-pressed={saved} disabled={!here} onClick={() => here && prefs.toggleBookmark(here)} data-testid="rd-save"><span aria-hidden="true">{saved ? '★' : '☆'}</span>{saved ? 'Saved' : 'Save verse'}</button>
         </nav>
       </div>
@@ -275,6 +335,7 @@ export default function PhoneReader({ page, index }) {
         onPickReciter={() => { setAudioOpen(false); setReciterOpen(true) }}
         onPlay={(d) => { setPlayRange({ from: d.from, to: d.to }); player.playFrom(d.from) }}
       />
+      <MemorySheet open={memOpen} onClose={() => setMemOpen(false)} draft={memDraft} onDraft={setMemDraft} surah={here ? byId(order.parse(here).surah) : null} onStart={startMemory} />
       <ReciterSheet open={reciterOpen} onClose={() => { setReciterOpen(false); setAudioOpen(true) }} reciters={reciters.list || []} current={reciters.reciter} onChoose={reciters.choose} />
       <VerseActions
         canPlay={Boolean(reciters.reciter)} open={Boolean(actionKey)} onClose={() => { setActionKey(null); setNote('') }} verseKey={actionKey} surahName={actionKey ? byId(order.parse(actionKey).surah)?.nameSimple : ''}

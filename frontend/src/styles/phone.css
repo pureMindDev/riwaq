@@ -138,3 +138,8 @@ body.sh-lock { overflow: hidden; }
 .tj-madda_normal { color: #a16207; } .tj-madda_permissible { color: #c2410c; } .tj-madda_necessary { color: #be185d; } .tj-madda_obligatory { color: #7e22ce; }
 .tj-slnt, .tj-hamzat_wasl, .tj-laam_shamsiyah { color: #6b7280; }
 .rd.pr[data-theme='night'] .tj { filter: brightness(1.7) saturate(.9); }
+.pr-bar { grid-template-columns: repeat(5, 1fr); }
+.pr-tool { font-size: .7rem; }
+.pr-mem { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 26; background: #fff; color: var(--ink); border-top: 3px solid var(--emerald-700); padding: .6rem .9rem; box-shadow: 0 -4px 14px rgba(0,0,0,.15); max-height: 46dvh; overflow-y: auto; }
+.pr-mem-title { margin: 0 0 .3rem; }
+.rd.pr:has(.pr-mem) { padding-bottom: calc(260px + env(safe-area-inset-bottom)); }

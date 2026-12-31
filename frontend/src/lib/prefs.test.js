@@ -88,3 +88,15 @@ test('bookmarks toggle on and off, only for real verse keys', () => {
   assert.equal(p.toggleBookmark('2:255'), false)
   assert.deepEqual(p.get().bookmarks, [])
 })
+
+test('weak verses: recite-from-memory adds verses with mistakes and removes verses recited cleanly', () => {
+  const store = new Map(); const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) }
+  const p = createPrefs(ls)
+  p.recordMemory({ weak: ['2:1', '2:2', 'bad'], clean: [] })
+  assert.deepEqual(p.get().weak.map((w) => w.key).sort(), ['2:1', '2:2'])
+  p.recordMemory({ weak: ['2:3'], clean: ['2:1'] })
+  assert.deepEqual(p.get().weak.map((w) => w.key).sort(), ['2:2', '2:3'])
+  p.clearWeak('2:2')
+  assert.deepEqual(p.get().weak.map((w) => w.key), ['2:3'])
+  assert.deepEqual(createPrefs(ls).get().weak.map((w) => w.key), ['2:3'], 'kept after reload')
+})
