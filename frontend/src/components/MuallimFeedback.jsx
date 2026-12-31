@@ -6,7 +6,7 @@ import { useState } from 'react'
 const WORD_LABEL = { ok: 'right', wrong: 'needs another try', omitted: 'skipped', not_reached: 'not reached' }
 
 function hintFor(w) {
-  if (w.status === 'ok') return 'This word was right.'
+  if (w.status === 'ok') return w.advice?.length ? 'The letters were right.' : 'This word was right.'
   if (w.status === 'omitted') return 'You skipped this word. Say it, then carry on.'
   if (w.status === 'not_reached') return 'You stopped before this word.'
   const kinds = new Set(w.problems?.map((p) => p.kind))
@@ -42,15 +42,16 @@ export default function MuallimFeedback({ feedback, words }) {
           <p className="muallim-words" dir="rtl" lang="ar" data-testid="muallim-words">
             {words.map((w, i) => (
               <span key={i}>
-                <button type="button" className={`mw mw-${w.status}${open === i ? ' mw-open' : ''}`} aria-pressed={open === i} aria-label={`${w.text}, ${WORD_LABEL[w.status]}`} onClick={() => setOpen(open === i ? null : i)}>{w.text}</button>
+                <button type="button" className={`mw mw-${w.status}${open === i ? ' mw-open' : ''}${w.advice?.length ? ' mw-tj' : ''}`} aria-pressed={open === i} aria-label={`${w.text}, ${WORD_LABEL[w.status]}`} onClick={() => setOpen(open === i ? null : i)}>{w.text}</button>
                 {w.aya && words[i + 1]?.aya !== w.aya ? <span className="mw-end" aria-hidden="true"> ﴿{arabicNumber(w.aya)}﴾ </span> : ' '}
               </span>
             ))}
           </p>
-          <p className="muted small-print mw-legend"><span className="mw-key mw-ok" /> Right <span className="mw-key mw-wrong" /> Try again <span className="mw-key mw-not_reached" /> Not reached. Tap a word to see why.</p>
+          <p className="muted small-print mw-legend"><span className="mw-key mw-ok" /> Right <span className="mw-key mw-wrong" /> Try again <span className="mw-key mw-not_reached" /> Not reached. Tap a word to see why. A dot under a word means it has a Tajweed rule to watch.</p>
           {shown && (
             <p className={`mw-hint mw-hint-${shown.status}`} role="status" data-testid="mw-hint" dir="auto">
               <bdi lang="ar" className="mw-hint-word">{shown.text}</bdi> {hintFor(shown)}
+              {shown.advice?.map((a, k) => <span key={k} className="mw-tip" data-testid="mw-tip"><strong>{a.rule ? `${a.rule}: ` : 'Tajweed: '}</strong>{a.message.replace(/^[^:]*:\s*/, '')}</span>)}
             </p>
           )}
           {toFix.length > 0 && f.verdict !== 'passed' && (

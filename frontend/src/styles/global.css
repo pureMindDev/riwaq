@@ -307,6 +307,8 @@ fieldset.card > legend + * { clear: both; }
 .muallim-unclear { border-color: var(--gold-500); background: var(--gold-100); }
 .muallim-words { font-size: 1.7rem; line-height: 2.4; margin: 0.6rem 0; font-family: var(--font-arabic, inherit); }
 .mw { padding: 0 0.2em; border-radius: 8px; border: 0; font: inherit; color: inherit; background: transparent; cursor: pointer; min-height: 44px; }
+.mw-tj { text-decoration: underline dotted var(--gold-500) 3px; text-underline-offset: 8px; }
+.mw-tip { display: block; margin-top: .3rem; font-size: .95rem; color: var(--ink-soft); }
 .mw-open { outline: 3px solid var(--gold-500); outline-offset: 1px; }
 .mw-end { color: var(--gold-500); font-size: .8em; }
 .mw-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }

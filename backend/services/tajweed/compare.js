@@ -55,10 +55,13 @@ export function judgeVerse(ref, heardText) {
 // Each verse is phonetised as if the reader stops at its end; a reader who joins verses may differ at verse ends. Tolerated: an extra
 // short vowel right after a verse's last sound.
 const VOWELS = new Set(['َ', 'ُ', 'ِ'])
+const MADD = { rule: 'Madd', message: 'Madd: hold this vowel for the right number of counts.' }
 const TAJWEED = {
-  'ڇ': 'Qalqalah: let the letter bounce.', 'ں': 'Ghunnah / ikhfā’: the nasal sound on the nūn.', '۾': 'Ikhfā’ of the mīm: the nasal sound.',
-  'ٲ': 'Hamza with tasheel (a softened hamza).', 'ا': 'Madd: hold this vowel for the right number of counts.', 'ۦ': 'Madd: hold this vowel for the right number of counts.',
-  'ۥ': 'Madd: hold this vowel for the right number of counts.', 'ـ': 'Madd: hold this vowel for the right number of counts.',
+  'ڇ': { rule: 'Qalqalah', message: 'Qalqalah: let the letter bounce.' },
+  'ں': { rule: 'Ghunnah', message: 'Ghunnah / ikhfā’: the nasal sound on the nūn.' },
+  '۾': { rule: 'Ikhfā’ of the mīm', message: 'Ikhfā’ of the mīm: the nasal sound.' },
+  'ٲ': { rule: 'Tasheel', message: 'Hamza with tasheel (a softened hamza).' },
+  'ا': MADD, 'ۦ': MADD, 'ۥ': MADD, 'ـ': MADD,
 }
 const isTajweedSym = (c) => c in TAJWEED || 'ؙ۪ۜ'.includes(c)
 
@@ -102,8 +105,9 @@ export function judgePassage(verses, heardText, { tajweedBlocks = false, minSimi
     const r = recs[w]
     if (o.op === 'missing') missing[w]++ // every missing sound counts toward 'the whole word was skipped'
     if (isTajweedSym(sym) && (o.op !== 'different' || isTajweedSym(o.heard))) {
-      const msg = TAJWEED[sym] || 'Tajweed: this sound differs from the expected one here.'
-      const item = { rule: null, message: msg }
+      const t = TAJWEED[sym] || { rule: null, message: 'Tajweed: this sound differs from the expected one here.' }
+      const msg = t.message
+      const item = { rule: t.rule, message: msg }
       if (tajweedBlocks) r.problems.push({ kind: 'tajweed', span: sym, expected: o.expected, heard: o.heard }); else if (!r.advice.some((a) => a.message === msg)) r.advice.push(item)
       continue
     }
