@@ -10,7 +10,7 @@ wrong_word = lambda text: text.replace("تَجْرِيبِيٌّ", "مُخْتَ
 wrong_vowel = lambda text: text.replace("لَيْسَ", "لَيْسِ")
 passage_text = lambda surah, a, b: " ".join(V(n) for n in range(a, b + 1))
 
-def recite(page, transcript, button="Recite to the Muallim"):
+def recite(page, transcript, button="Submit to the Muallim"):
     """Record ~1s with the fake microphone, then send it to the Muallim (the test engine returns `transcript`)."""
     say(transcript)
     page.get_by_role("button", name=re.compile("Start reciting")).first.click()

@@ -170,8 +170,11 @@ test('muraja\'ah is reciting to the Muallim: the result decides the rating, and 
   const mid = await revise(u, id, swap(1))
   assert.equal(mid.body.passage.status, 'memorised')
   assert.equal(mid.body.passage.schedule.stage, 1)
-  const hard = await revise(u, id, swap(0, 1, 2))
-  assert.deepEqual([hard.body.passage.status, hard.body.passage.schedule.dueDate], ['needs_review', addDays(today(), 1)])
+  // many mistakes: the revision cannot be finished (and the recitation is not used up), the learner recites again
+  const hardSub = await recite(u, id, swap(0, 1, 2))
+  assert.equal(hardSub.body.canFinish, false)
+  const hard = await call(u, 'POST', `/api/murajaah/passages/${id}/complete`, { submissionId: hardSub.body.id })
+  assert.deepEqual([hard.status, hard.body.error.code], [409, 'TOO_MANY_ERRORS'])
 
   const sub = await recite(u, id)
   assert.equal((await call(u, 'POST', `/api/murajaah/passages/${id}/complete`, { submissionId: sub.body.id })).status, 200)
@@ -189,7 +192,7 @@ test('muraja\'ah is reciting to the Muallim: the result decides the rating, and 
   assert.equal(adj.body.passage.schedule.dueDate, addDays(today(), 10))
   assert.equal((await call(u, 'PATCH', `/api/murajaah/passages/${id}/schedule`, { dueDate: 'tomorrow' })).status, 400)
   const hist = (await call(u, 'GET', '/api/murajaah/history')).body.history
-  assert.deepEqual(hist.map((h) => h.rating), ['easy', 'difficult', 'moderate', 'easy'])
+  assert.deepEqual(hist.map((h) => h.rating), ['easy', 'moderate', 'easy'])
 })
 
 test('a recitation for another passage cannot be used to revise this one', opts, async () => {

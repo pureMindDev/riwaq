@@ -2,6 +2,7 @@ import { AppError } from '../utils/AppError.js'
 import { splitWords } from '../utils/recitation/normalize.js'
 import { alignRecitation } from '../utils/recitation/align.js'
 import { muallimFeedback } from '../utils/recitation/muallim.js'
+import { finishCheck } from '../utils/recitation/finishRule.js'
 import { passageFeedback } from '../utils/recitation/passageFeedback.js'
 import { LESSONS } from '../config/foundationCurriculum.js'
 import { Student } from '../models/Student.js'
@@ -30,7 +31,7 @@ export function createRecitationAssessmentService({ quran, engine, passages, let
 
   const present = (sub, feedback, result) => ({
     id: String(sub._id), passed: sub.passed, verdict: feedback.verdict, headline: feedback.headline,
-    corrections: feedback.corrections, advice: feedback.advice || [], stats: feedback.stats, result,
+    canFinish: finishCheck(sub).ok, corrections: feedback.corrections, advice: feedback.advice || [], stats: feedback.stats, result,
   })
 
   async function save(base, feedback, words) {

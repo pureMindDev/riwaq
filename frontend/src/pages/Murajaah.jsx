@@ -144,8 +144,11 @@ function Revise({ id }) {
     } catch (err) { setError(err.message) }
   }
   const outcome = sub && sub.verdict !== 'unclear'
-    ? (sub.passed ? 'You recited it correctly. This counts as an easy revision.' : `The Muallim found ${sub.corrections.length} ${sub.corrections.length === 1 ? 'thing' : 'things'} to correct. This revision will come back sooner.`)
+    ? (sub.passed ? 'You recited it correctly. This counts as an easy revision.'
+      : sub.canFinish ? 'You had a small slip. You can finish this revision and it will come back sooner, or recite again to get it fully right.'
+      : 'There are too many mistakes to finish this revision. Listen to the reference, then recite again.')
     : null
+  const canFinish = Boolean(sub?.canFinish)
   return (
     <>
       <p><Link to="/murajaah">&larr; Muraja’ah</Link></p>
@@ -160,7 +163,7 @@ function Revise({ id }) {
         <section className="card stack">
           <p>{outcome}</p>
           <p className="form-error" role="alert">{error}</p>
-          <div><button type="button" className="btn btn-primary" onClick={() => finish({ submissionId: sub.id })}>Finish this revision</button></div>
+          {canFinish && <div><button type="button" className="btn btn-primary" onClick={() => finish({ submissionId: sub.id })}>Finish this revision</button></div>}
         </section>
       )}
       {devMode && (

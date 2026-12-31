@@ -1,3 +1,4 @@
+import { finishCheck, ratingFor } from '../utils/recitation/finishRule.js'
 import { AppError } from '../utils/AppError.js'
 import { afterRevision } from '../utils/scheduler.js'
 import { daysBetween, isDateString, todayIn } from '../utils/dates.js'
@@ -34,7 +35,7 @@ export function createRevisionService({ config, planItems, hooks }) {
     },
 
     // A revision is completed by reciting the passage to the Muallim. The rating comes from how the recitation went:
-    // passed -> easy, up to 2 corrections -> moderate, 3 or more -> difficult.
+    // passed -> easy, one word wrong -> moderate, more -> difficult; too many wrong words (see utils/recitation/finishRule.js) cannot be finished.
     async complete(userId, timezone, passageId, input = {}) {
       const p = await owned(userId, passageId)
       if (p.status === 'learning' || !p.schedule?.dueDate) {
@@ -47,7 +48,8 @@ export function createRevisionService({ config, planItems, hooks }) {
         if (sub.consumed) throw new AppError('ALREADY_USED', 'That recitation was already used. Recite again.', 409)
         if (Date.now() - sub.createdAt.getTime() > FRESH_MS) throw new AppError('EXPIRED', 'That recitation is too old. Recite again.', 409)
         if (sub.verdict === 'unclear') throw new AppError('UNCLEAR', 'The Muallim could not follow that recitation. Recite again.', 409)
-        rating = sub.passed ? 'easy' : sub.corrections.length >= 3 ? 'difficult' : 'moderate'
+        if (!finishCheck(sub).ok) throw new AppError('TOO_MANY_ERRORS', 'There are too many mistakes to finish this revision. Listen to the reference, then recite again.', 409)
+        rating = ratingFor(sub)
         sub.consumed = true
         await sub.save()
       } else if (config.muallim.allowSelfDeclaration) {

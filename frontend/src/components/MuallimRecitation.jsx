@@ -57,7 +57,7 @@ export default function MuallimRecitation({ submit, onResult, title = 'Recite to
           {rec.phase === 'recorded' && (
             <>
               <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> I understand my recording is sent to the recognition service so the Muallim can listen. The audio is not stored.</label>
-              <div><button type="button" className="btn btn-primary" disabled={!consent || state.status === 'loading'} onClick={send}>Recite to the Muallim</button></div>
+              <div><button type="button" className="btn btn-primary" disabled={!consent || state.status === 'loading'} onClick={send}>Submit to the Muallim</button></div>
             </>
           )}
           {state.status === 'loading' && <p role="status">The Muallim is listening…</p>}
