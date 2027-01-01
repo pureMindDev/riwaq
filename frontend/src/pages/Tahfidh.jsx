@@ -173,6 +173,7 @@ function Learn({ id }) {
         <>
           <MuallimRecitation
             submit={(blob) => api.submitRecitation(id, blob)}
+            passage={{ surah: p.surah, from: p.from, to: p.to }}
             onResult={(r) => { recs.retry(); if (r.passed) setPassedNow(true) }}
             hint="Recite the WHOLE passage from memory. The Muallim points out every wrong word, letter or vowel. The passage counts as memorised only when you recite it correctly."
           />

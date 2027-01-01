@@ -157,6 +157,7 @@ function Revise({ id }) {
       <MuallimRecitation
         submit={(blob) => api.submitRecitation(id, blob)}
         onResult={setSub}
+        passage={{ surah: p.surah, from: p.from, to: p.to }}
         hint="Hide the text and recite the whole passage from memory. How it goes decides how soon it comes back for revision."
       />
       {outcome && (

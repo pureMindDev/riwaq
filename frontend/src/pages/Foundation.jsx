@@ -251,6 +251,7 @@ function Content({ lesson, onPassed }) {
           <MuallimRecitation
             title="Read it aloud to the Muallim"
             hint="Read the whole passage aloud. The Muallim points out every wrong word, letter or vowel. This lesson is complete only when you read it correctly."
+            passage={{ surah: c.passage.surah, from: c.passage.from, to: Math.min(c.passage.to, chapters.byId?.(c.passage.surah)?.versesCount ?? c.passage.to) }}
             submit={(blob) => api.submitLessonRecitation(lesson.id, blob)}
             onResult={(r) => r.passed && onPassed()}
           />
