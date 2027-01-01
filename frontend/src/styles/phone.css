@@ -143,3 +143,5 @@ body.sh-lock { overflow: hidden; }
 .pr-mem { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 26; background: #fff; color: var(--ink); border-top: 3px solid var(--emerald-700); padding: .6rem .9rem; box-shadow: 0 -4px 14px rgba(0,0,0,.15); max-height: 46dvh; overflow-y: auto; }
 .pr-mem-title { margin: 0 0 .3rem; }
 .rd.pr:has(.pr-mem) { padding-bottom: calc(260px + env(safe-area-inset-bottom)); }
+.fl-blur { filter: blur(7px); user-select: none; }
+.mw-pending { background: #e8eef9; color: inherit; }

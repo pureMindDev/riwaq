@@ -24,6 +24,8 @@ export function createRoutes(services) {
   const learner = [signedIn, loadStudent(student)]
   const limiter = rateLimit({ windowMs: config.auth.rateLimitWindowMs, max: config.auth.rateLimitMax })
   // Keyed by account (these routes are signed-in only), checked before the audio body is read.
+  // Live checks send the recording so far every few seconds, so they get a much bigger allowance than single uploads (and one check at a time per learner).
+  const liveLimiter = rateLimit({ windowMs: config.uploads.rateLimitWindowMs, max: config.uploads.liveRateLimitMax, key: (req) => `live:${req.user.id}` })
   const uploadLimiter = rateLimit({ windowMs: config.uploads.rateLimitWindowMs, max: config.uploads.rateLimitMax, key: (req) => `upload:${req.user.id}` })
 
   // ---- public: Qur'an content (no account needed to read or listen)
@@ -106,6 +108,7 @@ export function createRoutes(services) {
   // ---- recitation analysis (signed-in only: it forwards audio to a paid/limited engine)
   const rc = recitationController(services)
   r.post('/recitation/analyze', signedIn, uploadLimiter, audioBody, rc.analyze)
+  r.post('/recitation/live', signedIn, liveLimiter, audioBody, rc.live)
 
   // ---- AI letter check (Foundation letter cards); forwards one short recording, saves nothing
   const lc = letterController(services)

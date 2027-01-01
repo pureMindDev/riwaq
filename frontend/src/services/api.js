@@ -124,6 +124,7 @@ export const api = {
 
   // recitation (signed in)
   checkLetter: (letterId, blob) => request(`/letters/check?letter=${encodeURIComponent(letterId)}`, { method: 'POST', raw: blob }),
+  live: (blob, surah, from, to) => request(`/recitation/live?surah=${surah}&from=${from}&to=${to}`, { method: 'POST', raw: blob }),
   analyze: (blob, surah, from, to) => request(`/recitation/analyze?surah=${surah}&from=${from}&to=${to}`, { method: 'POST', raw: blob }),
 }
 

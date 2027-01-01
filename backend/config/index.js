@@ -29,6 +29,8 @@ export function loadConfig(env = process.env) {
       // Failed/new-account attempts allowed per IP in the window (set high only in tests).
       rateLimitMax: Number(env.AUTH_RATE_LIMIT_MAX) || 20,
       rateLimitWindowMs: 15 * 60 * 1000,
+      // Live recitation checks (one every few seconds while reciting) per learner in the same window.
+      liveRateLimitMax: Number(env.LIVE_RATE_LIMIT_MAX) || 600,
     },
     database: {
       // Answer 503 immediately while MongoDB is down. Tests that run with no database at all switch it off.

@@ -15,7 +15,7 @@ import { useAsync } from '../hooks/useAsync.js'
 import { useAudioUrls } from '../hooks/useAudioUrls.js'
 import { useAutoScroll, AUTO_SPEEDS } from '../hooks/useAutoScroll.js'
 import { usePrefs } from '../hooks/usePrefs.js'
-import { useRecorder } from '../hooks/useRecorder.js'
+import { useLiveRecorder } from '../hooks/useLiveRecorder.js'
 import { useReaderResources } from '../hooks/useReaderResources.js'
 import { useReciters } from '../hooks/useReciters.js'
 import { useVersePlayer } from '../hooks/useVersePlayer.js'
@@ -166,7 +166,36 @@ export default function PhoneReader({ page, index }) {
       setMemory({ ...m, phase: 'error', message: friendlyError(e) })
     }
   }
-  const rec = useRecorder({ onRecorded: (b) => { if (!cancelled.current) runCheck(b) } })
+  const rec = useLiveRecorder({ onRecorded: (b) => { if (!cancelled.current) runCheck(b) } })
+  // While the learner recites, the recording so far is sent every few seconds (one request at a time) and the words reached are marked at once.
+  const livePhase = memory?.phase, liveFrom = memory?.from, liveTo = memory?.to
+  useEffect(() => {
+    if (livePhase !== 'recording') return undefined
+    let stopped = false, busy = false, lastKey = null
+    const startedAt = Date.now()
+    const a = order.parse(liveFrom), b = order.parse(liveTo)
+    const tick = async () => {
+      if (stopped || busy || Date.now() - startedAt > 85000) return // past about a minute and a half the full check on Stop takes over
+      const blob = rec.snapshot()
+      if (!blob || blob.size < 6000) return
+      busy = true
+      try {
+        const d = await api.live(blob, a.surah, a.verse, b.verse)
+        const words = d.result?.mode === 'ai' ? d.result.words : null
+        if (stopped || !words?.length) return
+        let lastReached = -1
+        words.forEach((w, i) => { if (w.status !== 'not_reached') lastReached = i })
+        const marks = new Map()
+        words.forEach((w, i) => { const k = `${a.surah}:${w.aya}`; if (!marks.has(k)) marks.set(k, []); marks.get(k).push(i === lastReached && w.status === 'ok' ? 'pending' : w.status) })
+        marks.live = true
+        setMemory((m) => (m && m.phase === 'recording' ? { ...m, marks } : m))
+        const reachedKey = lastReached >= 0 ? `${a.surah}:${words[lastReached].aya}` : null
+        if (reachedKey && reachedKey !== lastKey) { lastKey = reachedKey; flow.current?.scrollToVerse(reachedKey) }
+      } catch { /* a missed tick is fine: the next one (or the full check on Stop) follows */ } finally { busy = false }
+    }
+    const t = setInterval(tick, 2500)
+    return () => { stopped = true; clearInterval(t) }
+  }, [livePhase, liveFrom, liveTo, order]) // eslint-disable-line react-hooks/exhaustive-deps
   const openMemory = () => {
     const k = here
     if (!k) return
@@ -184,9 +213,9 @@ export default function PhoneReader({ page, index }) {
     api.status().then((st) => setCanCheck(st?.recitation?.available === true), () => setCanCheck(false))
     setTimeout(() => flow.current?.scrollToVerse(from), 50)
   }
-  const stopMemory = () => { cancelled.current = true; rec.stop(); rec.clear(); setMemory(null) }
+  const stopMemory = () => { cancelled.current = true; rec.stop(); setMemory(null) }
   const recordMemory = async () => { cancelled.current = false; setMemory((m) => ({ ...m, phase: 'recording' })); const ok = await rec.start(); if (ok === false) setMemory((m) => ({ ...m, phase: 'error', message: 'The microphone could not be started.' })) }
-  const hideFn = useMemo(() => (memory && memory.phase !== 'done' ? (k) => order.compare(k, memory.from) >= 0 && order.compare(k, memory.to) <= 0 : null), [memory?.from, memory?.to, memory?.phase, order]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hideFn = useMemo(() => (memory && memory.phase !== 'done' && !memory.marks ? (k) => order.compare(k, memory.from) >= 0 && order.compare(k, memory.to) <= 0 : null), [memory?.from, memory?.to, memory?.phase, Boolean(memory?.marks), order]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const scopeEnd = useCallback(() => {
     const a = anchorRef.current
@@ -291,7 +320,7 @@ export default function PhoneReader({ page, index }) {
             key={`${kind}|${anchor.unit}|${anchor.key}|${anchor.page}`}
             ref={flow} order={order} byId={byId} scopes={scopes} kind={kind} range={anchor.range}
             anchor={{ page: anchor.page, key: anchor.key, data: anchor.data }}
-            view={settings.show.translation && settings.translationId && settings.phoneView === 'flow' ? 'list' : settings.phoneView} show={settings.show} transSize={settings.transSize} translationId={settings.translationId} hideFn={hideFn} marks={memory?.phase === 'done' ? memory.marks : undefined} selected={selected} onTap={onTap} onPosition={onPosition} bookmarks={bookmarks}
+            view={settings.show.translation && settings.translationId && settings.phoneView === 'flow' ? 'list' : settings.phoneView} show={settings.show} transSize={settings.transSize} translationId={settings.translationId} hideFn={hideFn} marks={memory?.marks} selected={selected} onTap={onTap} onPosition={onPosition} bookmarks={bookmarks}
             onEnds={{ prev: edge(-1), next: edge(1) }}
           />
         )}

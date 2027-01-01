@@ -7,7 +7,7 @@ export default function MemoryBar({ memory, label, consent, onConsent, canCheck,
       {m.phase === 'ready' && (
         <>
           {!canCheck && <p role="status">The AI checker is not available on this site, so your recitation cannot be checked.</p>}
-          {canCheck && !consent && <label className="check"><input type="checkbox" checked={consent} onChange={(e) => onConsent(e.target.checked)} /> My recording is sent to the recognition service so it can be checked. The audio is not stored.</label>}
+          {canCheck && !consent && <label className="check"><input type="checkbox" checked={consent} onChange={(e) => onConsent(e.target.checked)} /> My recording is sent to the recognition service while I recite, so it can mark each word. The audio is not stored.</label>}
           <div className="actions">
             <button type="button" className="btn btn-primary" disabled={!canCheck || !consent} onClick={onRecord} data-testid="memory-record">Start reciting</button>
             <button type="button" className="btn btn-link" onClick={onCancel}>Cancel</button>
@@ -16,12 +16,12 @@ export default function MemoryBar({ memory, label, consent, onConsent, canCheck,
       )}
       {m.phase === 'recording' && (
         <div className="actions">
-          <button type="button" className="btn btn-primary" onClick={onStop} data-testid="memory-stop">Stop and check</button>
+          <button type="button" className="btn btn-primary" onClick={onStop} data-testid="memory-stop">Stop</button>
           <button type="button" className="btn btn-link" onClick={onCancel}>Cancel</button>
-          <span role="status">Listening…</span>
+          <span role="status">Listening… each word is marked as you recite it.</span>
         </div>
       )}
-      {m.phase === 'checking' && <p role="status">Checking your recitation…</p>}
+      {m.phase === 'checking' && <p role="status">Final check of your whole recitation…</p>}
       {m.phase === 'error' && (
         <>
           <p className="form-error" role="alert">{m.message}</p>

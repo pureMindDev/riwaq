@@ -22,11 +22,13 @@ function Heading({ surah }) {
 function ArabicText({ v, content, show, marks }) {
   const st = marks?.get(v.verseKey)
   if (st) {
-    // Recite-from-memory result: each word coloured by the AI checker's verdict. If the word counts differ, colour the whole verse by its worst word.
+    // Recite-from-memory: each word coloured by the AI checker's verdict. While reciting ("live"), words not reached yet stay blurred and the
+    // newest word is left neutral ("pending"), because its sound may still be cut off. If the word counts differ, the whole verse gets its worst colour.
+    const cls = (x) => (x === 'not_reached' && marks.live ? 'fl-blur' : `mw mw-${x}`)
     const words = v.text.split(/\s+/).filter(Boolean)
-    if (words.length === st.length) return words.map((w, i) => <span key={i}>{i ? ' ' : ''}<span className={`mw mw-${st[i]}`}>{w}</span></span>)
-    const worst = st.includes('wrong') ? 'wrong' : st.includes('omitted') ? 'omitted' : st.includes('not_reached') ? 'not_reached' : 'ok'
-    return <span className={`mw mw-${worst}`}>{v.text}</span>
+    if (words.length === st.length) return words.map((w, i) => <span key={i}>{i ? ' ' : ''}<span className={cls(st[i])}>{w}</span></span>)
+    const worst = st.includes('wrong') ? 'wrong' : st.includes('omitted') ? 'omitted' : st.includes('pending') ? 'pending' : st.includes('not_reached') ? 'not_reached' : 'ok'
+    return <span className={cls(worst)}>{v.text}</span>
   }
   const segs = show?.tajweed ? content.byKey.get(v.verseKey)?.tajweed : null
   if (!segs?.length) return v.text
